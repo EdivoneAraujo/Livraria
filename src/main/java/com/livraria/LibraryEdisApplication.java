@@ -12,17 +12,8 @@ public class LibraryEdisApplication {
 }
 
 
-// Limpar a porta 8080:
 // netstat -ano | findstr :8080
-// taskkill /PID <PID> /F
+// taskkill /PID 12345 /F
 
-// Postgres 17
-// psql -U postgres -h localhost
-// Inserir a senha
-// Para conectar o banco: java -jar target/LibraryEdis-0.0.1-SNAPSHOT.jar
-
-// Dar start na aplicação:
-// mvn spring-boot:run
-
-// SET client_encoding = 'LATIN1';
-// \dt  *para ver as tabelas do banco*
+// psql -U postgres -d loja
+// senha

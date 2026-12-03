@@ -3,6 +3,7 @@ package com.livraria.Model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -31,6 +32,10 @@ public class Vendedor extends Pessoa {
 
     @Column(nullable = false)
     private Double salario;
+
+    @Builder.Default
+    @Column(name = "ativo", nullable = false)
+    private Boolean ativo = true;
 
     // Auto-relacionamento GERENCIA (1 supervisor -> N vendedores)
     @ManyToOne(fetch = FetchType.LAZY)

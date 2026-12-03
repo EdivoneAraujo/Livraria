@@ -5,7 +5,9 @@ import com.livraria.Service.LivroService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/livros")
@@ -14,11 +16,6 @@ public class LivroController {
 
     @Autowired
     private LivroService livroService;
-
-    @GetMapping("/acervo")
-    public List<Livro> listarAcervo() {
-        return livroService.listarTodos();
-    }
 
     @GetMapping
     public List<Livro> listarTodos() {
@@ -33,46 +30,27 @@ public class LivroController {
     }
 
     @PostMapping
-    public ResponseEntity<?> cadastrarLivro(@RequestBody Livro novoLivro) {
-        try {
-            if (novoLivro.getImagem() == null || novoLivro.getImagem().isEmpty()) {
-                novoLivro.setImagem("");
-            }
-            Livro salvo = livroService.guardar(novoLivro);
-            return ResponseEntity.ok(salvo);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<Livro> cadastrarLivro(@RequestBody Livro livro) {
+        return ResponseEntity.ok(livroService.guardar(livro));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> atualizar(@PathVariable Long id, @RequestBody Livro livroAtualizado) {
-        return livroService.buscarPorId(id).map(livro -> {
-            livro.setTitulo(livroAtualizado.getTitulo());
-            livro.setTematica(livroAtualizado.getTematica());
-            livro.setAutores(livroAtualizado.getAutores());
-            livro.setPreco(livroAtualizado.getPreco());
-            livro.setQuantidadeEstoque(livroAtualizado.getQuantidadeEstoque());
-            livro.setEstoqueMinimo(livroAtualizado.getEstoqueMinimo());
+    public ResponseEntity<Livro> atualizarLivro(@PathVariable Long id, @RequestBody Livro livro) {
+        return ResponseEntity.ok(livroService.atualizar(id, livro));
+    }
 
-            if (livroAtualizado.getImagem() != null && !livroAtualizado.getImagem().isEmpty()) {
-                livro.setImagem(livroAtualizado.getImagem());
-            }
-
-            try {
-                return ResponseEntity.ok(livroService.guardar(livro));
-            } catch (IllegalArgumentException e) {
-                return ResponseEntity.badRequest().body(e.getMessage());
-            }
-        }).orElse(ResponseEntity.notFound().build());
+    // Gestão de Compras / Reposição de Estoque
+    @PostMapping("/{id}/comprar")
+    public ResponseEntity<Livro> comprarReposicaoEstoque(
+            @PathVariable Long id,
+            @RequestBody Map<String, Integer> payload) {
+        Integer quantidade = (payload != null) ? payload.get("quantidade") : null;
+        return ResponseEntity.ok(livroService.registrarCompraReposicao(id, quantidade));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        if (livroService.buscarPorId(id).isPresent()) {
-            livroService.eliminar(id);
-            return ResponseEntity.noContent().build();
-        }
-        return ResponseEntity.notFound().build();
+    public ResponseEntity<String> excluirLivro(@PathVariable Long id) {
+        livroService.eliminar(id);
+        return ResponseEntity.ok("Livro excluído com sucesso.");
     }
 }

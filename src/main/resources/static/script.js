@@ -3,7 +3,6 @@
 // ==========================================
 const API_BASE_URL = 'http://localhost:8080/api';
 
-// Variável global para gerir os itens no carrinho da loja
 let carrinho = [];
 
 // ==========================================
@@ -13,12 +12,10 @@ function obterNomeAutor(livroOuAutor) {
     if (!livroOuAutor) return 'Autor desconhecido';
     if (typeof livroOuAutor === 'string') return livroOuAutor;
 
-    // Caso receba o objeto Livro completo com o array Set<Autor> 'autores'
     if (Array.isArray(livroOuAutor.autores) && livroOuAutor.autores.length > 0) {
         return livroOuAutor.autores.map(a => a.nome || a.nomeAutor || 'Autor').join(', ');
     }
 
-    // Compatibilidade caso venha objeto Autor isolado
     if (livroOuAutor.autor) {
         return obterNomeAutor(livroOuAutor.autor);
     }
@@ -29,10 +26,25 @@ function obterNomeAutor(livroOuAutor) {
 // ==========================================
 // CONTROLO DE SESSÃO E ESTADO DO TOPO
 // ==========================================
+function limparChavesSessao() {
+    localStorage.removeItem('clienteLogadoId');
+    localStorage.removeItem('clienteLogadoCPF');
+    localStorage.removeItem('clienteLogadoNome');
+    localStorage.removeItem('clienteLogadoEmail');
+    localStorage.removeItem('clienteLogadoTelefone');
+    localStorage.removeItem('clienteLogadoEndereco');
+
+    localStorage.removeItem('vendedorLogadoCPF');
+    localStorage.removeItem('vendedorLogadoNome');
+    localStorage.removeItem('adminLogadoEmail');
+    localStorage.removeItem('adminLogadoId');
+}
+
 function verificarEstadoSessao() {
     const cpfCliente = localStorage.getItem('clienteLogadoCPF');
     const nomeCliente = localStorage.getItem('clienteLogadoNome') || 'Cliente Tríade';
     const cpfVendedor = localStorage.getItem('vendedorLogadoCPF');
+    const nomeVendedor = localStorage.getItem('vendedorLogadoNome');
     const adminEmail = localStorage.getItem('adminLogadoEmail');
 
     const menuDeslogado = document.getElementById('menu-deslogado');
@@ -55,7 +67,7 @@ function verificarEstadoSessao() {
         if (menuVendedor) menuVendedor.classList.remove('oculto');
         const spanVendedor = document.getElementById('nome-vendedor-topo');
         if (spanVendedor) {
-            spanVendedor.textContent = `👤 Vendedor (${cpfVendedor})`;
+            spanVendedor.textContent = nomeVendedor ? `👤 ${nomeVendedor}` : `👤 Vendedor (${cpfVendedor})`;
         }
     } else if (adminEmail) {
         if (menuAdminLogado) menuAdminLogado.classList.remove('oculto');
@@ -182,11 +194,6 @@ async function realizarLogin(event) {
     const email = emailInput ? emailInput.value.trim() : '';
     const senha = senhaInput ? senhaInput.value.trim() : '';
 
-    if (!email || !senha) {
-        alert("Por favor, preencha o e-mail e a palavra-passe.");
-        return;
-    }
-
     const botaoEntrar = document.querySelector('#form-login button[type="submit"]');
     if (botaoEntrar) botaoEntrar.textContent = "A validar...";
 
@@ -200,6 +207,7 @@ async function realizarLogin(event) {
         const dados = await resposta.json();
 
         if (resposta.ok && dados.sucesso) {
+            limparChavesSessao();
             localStorage.setItem('adminLogadoEmail', email);
             if (dados.idPessoa) localStorage.setItem('adminLogadoId', dados.idPessoa);
 
@@ -225,24 +233,12 @@ async function realizarLogin(event) {
 }
 
 function realizarLogout() {
-    localStorage.removeItem('adminLogadoEmail');
-    localStorage.removeItem('adminLogadoId');
+    limparChavesSessao();
     voltarParaLoja();
 }
 
 function logoutGeral() {
-    localStorage.removeItem('clienteLogadoId');
-    localStorage.removeItem('clienteLogadoCPF');
-    localStorage.removeItem('clienteLogadoNome');
-    localStorage.removeItem('clienteLogadoEmail');
-    localStorage.removeItem('clienteLogadoTelefone');
-    localStorage.removeItem('clienteLogadoEndereco');
-
-    localStorage.removeItem('vendedorLogadoCPF');
-    localStorage.removeItem('vendedorLogadoNome');
-    localStorage.removeItem('adminLogadoEmail');
-    localStorage.removeItem('adminLogadoId');
-
+    limparChavesSessao();
     voltarParaLoja();
     alert("Sessão terminada com sucesso.");
 }
@@ -294,47 +290,129 @@ function mostrarAba(abaId, event) {
         atualizarMetricas();
     } else if (abaId === 'livros') {
         carregarAcervoAdmin();
+    } else if (abaId === 'clientes-admin') {
+        carregarClientesAdmin();
+    } else if (abaId === 'funcionario') {
+        carregarVendedoresAdmin();
     } else if (abaId === 'faturas') {
         pesquisarFaturas();
     }
 }
 
+// ==========================================
+// CRUD DE LIVROS E COMPRA / REPOSIÇÃO (JAVA VALIDA)
+// ==========================================
 async function cadastrarLivroAdmin(event) {
     event.preventDefault();
 
+    const idEdicao = document.getElementById('livro-id-edicao').value;
     const autoresInput = document.getElementById('livro-autor').value.trim();
-    const listaAutores = autoresInput.split(',')
-        .map(nome => nome.trim())
-        .filter(nome => nome.length > 0)
-        .map(nome => ({ nome }));
+    const listaAutores = autoresInput
+        ? autoresInput.split(',').map(nome => nome.trim()).filter(nome => nome.length > 0).map(nome => ({ nome }))
+        : [];
+
+    const precoVal = document.getElementById('livro-preco').value;
+    const estoqueVal = document.getElementById('livro-estoque').value;
+    const estMinVal = document.getElementById('livro-estoque-minimo').value;
 
     const livroDTO = {
-        titulo: document.getElementById('livro-titulo').value.trim(),
+        titulo: document.getElementById('livro-titulo').value,
         autores: listaAutores,
-        preco: parseFloat(document.getElementById('livro-preco').value) || 0.0,
-        quantidadeEstoque: parseInt(document.getElementById('livro-estoque').value) || 0,
-        tematica: document.getElementById('livro-tematica').value.trim(),
-        imagem: document.getElementById('livro-imagem').value.trim() || 'img/capa.png'
+        preco: precoVal === '' ? null : parseFloat(precoVal),
+        quantidadeEstoque: estoqueVal === '' ? null : parseInt(estoqueVal),
+        estoqueMinimo: estMinVal === '' ? null : parseInt(estMinVal),
+        tematica: document.getElementById('livro-tematica').value,
+        imagem: document.getElementById('livro-imagem').value
     };
 
+    const url = idEdicao ? `${API_BASE_URL}/livros/${idEdicao}` : `${API_BASE_URL}/livros`;
+    const metodo = idEdicao ? 'PUT' : 'POST';
+
     try {
-        const resposta = await fetch(`${API_BASE_URL}/livros`, {
-            method: 'POST',
+        const resposta = await fetch(url, {
+            method: metodo,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(livroDTO)
         });
 
         if (resposta.ok) {
-            alert('📚 Livro registado com sucesso no acervo!');
-            document.getElementById('form-cad-livro').reset();
+            alert(idEdicao ? '✏️ Livro atualizado com sucesso!' : '📚 Livro registado com sucesso no acervo!');
+            cancelarEdicaoLivro();
             carregarAcervoAdmin();
         } else {
             const erroMsg = await resposta.text();
-            alert('Erro ao registar livro: ' + erroMsg);
+            alert(erroMsg);
         }
     } catch (e) {
         console.error("Erro de conexão:", e);
         alert("Não foi possível conectar ao servidor para registar o livro.");
+    }
+}
+
+function prepararEdicaoLivro(livro) {
+    const idLivro = livro.idLivro || livro.id;
+    document.getElementById('livro-id-edicao').value = idLivro;
+    document.getElementById('livro-titulo').value = livro.titulo || '';
+    document.getElementById('livro-autor').value = obterNomeAutor(livro);
+    document.getElementById('livro-preco').value = livro.preco ?? '';
+    document.getElementById('livro-estoque').value = livro.quantidadeEstoque ?? '';
+    document.getElementById('livro-estoque-minimo').value = livro.estoqueMinimo ?? 5;
+    document.getElementById('livro-tematica').value = livro.tematica || '';
+    document.getElementById('livro-imagem').value = livro.imagem || '';
+
+    document.getElementById('titulo-form-livro').textContent = 'Editar Livro do Acervo';
+    document.getElementById('btn-submit-livro').textContent = 'Salvar Alterações';
+    document.getElementById('btn-cancelar-edicao-livro').classList.remove('oculto');
+}
+
+function cancelarEdicaoLivro() {
+    document.getElementById('form-cad-livro').reset();
+    document.getElementById('livro-id-edicao').value = '';
+    document.getElementById('livro-estoque-minimo').value = 5;
+    document.getElementById('titulo-form-livro').textContent = 'Adicionar Novo Livro ao Acervo';
+    document.getElementById('btn-submit-livro').textContent = 'Registrar Livro';
+    document.getElementById('btn-cancelar-edicao-livro').classList.add('oculto');
+}
+
+async function comprarReposicaoLivro(idLivro, titulo) {
+    const qtdTexto = prompt(`Compra de Fornecedor — Quantos exemplares de "${titulo}" deseja adicionar ao estoque?`);
+    if (qtdTexto === null) return;
+
+    const quantidade = qtdTexto.trim() === '' ? null : parseInt(qtdTexto);
+
+    try {
+        const resposta = await fetch(`${API_BASE_URL}/livros/${idLivro}/comprar`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ quantidade })
+        });
+
+        if (resposta.ok) {
+            const atualizado = await resposta.json();
+            alert(`📦 Reposição concluída! Novo estoque de "${atualizado.titulo}": ${atualizado.quantidadeEstoque} unid.`);
+            carregarAcervoAdmin();
+        } else {
+            alert(await resposta.text());
+        }
+    } catch (e) {
+        alert("Erro de conexão ao registrar compra de estoque.");
+    }
+}
+
+async function excluirLivroAdmin(idLivro, titulo) {
+    if (!confirm(`Deseja realmente excluir o livro "${titulo}"?`)) return;
+
+    try {
+        const resposta = await fetch(`${API_BASE_URL}/livros/${idLivro}`, { method: 'DELETE' });
+        const msg = await resposta.text();
+        if (resposta.ok) {
+            alert('🗑️ ' + msg);
+            carregarAcervoAdmin();
+        } else {
+            alert('⚠️ ' + msg);
+        }
+    } catch (e) {
+        alert("Erro de conexão ao excluir o livro.");
     }
 }
 
@@ -358,18 +436,46 @@ async function carregarAcervoAdmin() {
             const item = document.createElement('div');
             item.className = 'item-lista-admin';
 
+            const idLivro = livro.idLivro || livro.id;
             const autorNome = obterNomeAutor(livro);
             const estoqueBaixo = livro.alertaEstoque || livro.quantidadeEstoque <= (livro.estoqueMinimo || 5);
             const alertaEstoque = estoqueBaixo ? '⚠️ ' : '';
             const classeEstoque = estoqueBaixo ? 'estoque-baixo' : 'estoque-normal';
 
-            item.innerHTML = `
-                <div>
-                    <strong class="item-titulo-admin">${livro.titulo}</strong><br>
-                    <span class="item-sub-admin">Autor(es): ${autorNome} | Preço: R$ ${livro.preco.toFixed(2)}</span><br>
-                    <span class="item-estoque-admin ${classeEstoque}">${alertaEstoque}Estoque: ${livro.quantidadeEstoque} unid. (Mín: ${livro.estoqueMinimo || 5})</span>
-                </div>
+            const infoDiv = document.createElement('div');
+            infoDiv.innerHTML = `
+                <strong class="item-titulo-admin">${livro.titulo}</strong><br>
+                <span class="item-sub-admin">Autor(es): ${autorNome} | Preço: R$ ${livro.preco.toFixed(2)}</span><br>
+                <span class="item-estoque-admin ${classeEstoque}">${alertaEstoque}Estoque: ${livro.quantidadeEstoque} unid. (Mín: ${livro.estoqueMinimo || 5})</span>
             `;
+
+            const acoesDiv = document.createElement('div');
+            acoesDiv.className = 'acoes-card-admin';
+
+            const btnComprar = document.createElement('button');
+            btnComprar.type = 'button';
+            btnComprar.className = 'btn-mini-acao btn-mini-comprar';
+            btnComprar.textContent = '📦 + Comprar';
+            btnComprar.onclick = () => comprarReposicaoLivro(idLivro, livro.titulo);
+
+            const btnEditar = document.createElement('button');
+            btnEditar.type = 'button';
+            btnEditar.className = 'btn-mini-acao btn-mini-editar';
+            btnEditar.textContent = '✏️ Editar';
+            btnEditar.onclick = () => prepararEdicaoLivro(livro);
+
+            const btnExcluir = document.createElement('button');
+            btnExcluir.type = 'button';
+            btnExcluir.className = 'btn-mini-acao btn-mini-excluir';
+            btnExcluir.textContent = '🗑️ Excluir';
+            btnExcluir.onclick = () => excluirLivroAdmin(idLivro, livro.titulo);
+
+            acoesDiv.appendChild(btnComprar);
+            acoesDiv.appendChild(btnEditar);
+            acoesDiv.appendChild(btnExcluir);
+
+            item.appendChild(infoDiv);
+            item.appendChild(acoesDiv);
             container.appendChild(item);
         });
     } catch (e) {
@@ -377,12 +483,162 @@ async function carregarAcervoAdmin() {
     }
 }
 
+// ==========================================
+// CRUD COMPLETO DE CLIENTES (PAINEL ADMIN)
+// ==========================================
+async function carregarClientesAdmin() {
+    const container = document.getElementById('lista-clientes-admin');
+    if (!container) return;
+
+    try {
+        const resposta = await fetch(`${API_BASE_URL}/clientes`);
+        if (!resposta.ok) return;
+
+        const clientes = await resposta.json();
+        container.innerHTML = '';
+
+        if (!clientes || clientes.length === 0) {
+            container.innerHTML = '<p class="msg-vazia">Nenhum cliente registado.</p>';
+            return;
+        }
+
+        clientes.forEach(c => {
+            const item = document.createElement('div');
+            item.className = 'item-lista-admin';
+
+            const infoDiv = document.createElement('div');
+            infoDiv.innerHTML = `
+                <strong class="item-titulo-admin">${c.nome}</strong><br>
+                <span class="item-sub-admin">CPF: ${c.cpf} | E-mail: ${c.email || 'N/D'}</span><br>
+                <span class="item-sub-admin">${c.rua || ''}, ${c.numero || ''} - ${c.cidade || ''}/${c.uf || ''}</span>
+            `;
+
+            const acoesDiv = document.createElement('div');
+            acoesDiv.className = 'acoes-card-admin';
+
+            const btnEditar = document.createElement('button');
+            btnEditar.type = 'button';
+            btnEditar.className = 'btn-mini-acao btn-mini-editar';
+            btnEditar.textContent = '✏️ Editar';
+            btnEditar.onclick = () => prepararEdicaoCliente(c);
+
+            const btnExcluir = document.createElement('button');
+            btnExcluir.type = 'button';
+            btnExcluir.className = 'btn-mini-acao btn-mini-excluir';
+            btnExcluir.textContent = '🗑️ Excluir';
+            btnExcluir.onclick = () => excluirClienteAdmin(c.idPessoa, c.nome);
+
+            acoesDiv.appendChild(btnEditar);
+            acoesDiv.appendChild(btnExcluir);
+
+            item.appendChild(infoDiv);
+            item.appendChild(acoesDiv);
+            container.appendChild(item);
+        });
+    } catch (e) {
+        container.innerHTML = '<p class="msg-erro">Erro ao carregar clientes.</p>';
+    }
+}
+
+function prepararEdicaoCliente(c) {
+    document.getElementById('admin-cli-id').value = c.idPessoa;
+    document.getElementById('admin-cli-nome').value = c.nome || '';
+    document.getElementById('admin-cli-cpf').value = c.cpf || '';
+    document.getElementById('admin-cli-cpf').disabled = true;
+    document.getElementById('admin-cli-sexo').value = c.sexo || 'Outro';
+    document.getElementById('admin-cli-email').value = c.email || '';
+    document.getElementById('admin-cli-senha').value = c.senha || '';
+    document.getElementById('admin-cli-rua').value = c.rua || '';
+    document.getElementById('admin-cli-numero').value = c.numero || '';
+    document.getElementById('admin-cli-bairro').value = c.bairro || '';
+    document.getElementById('admin-cli-cidade').value = c.cidade || '';
+    document.getElementById('admin-cli-uf').value = c.uf || 'PE';
+    document.getElementById('admin-cli-cep').value = c.cep || '55150-000';
+
+    document.getElementById('titulo-form-cliente').textContent = 'Editar Cliente';
+    document.getElementById('btn-submit-cliente').textContent = 'Salvar Alterações';
+    document.getElementById('btn-cancelar-edicao-cliente').classList.remove('oculto');
+}
+
+function cancelarEdicaoCliente() {
+    document.getElementById('form-admin-cliente').reset();
+    document.getElementById('admin-cli-id').value = '';
+    document.getElementById('admin-cli-cpf').disabled = false;
+    document.getElementById('titulo-form-cliente').textContent = 'Cadastrar / Editar Cliente';
+    document.getElementById('btn-submit-cliente').textContent = 'Registrar Cliente';
+    document.getElementById('btn-cancelar-edicao-cliente').classList.add('oculto');
+}
+
+async function salvarClienteAdmin(event) {
+    event.preventDefault();
+    const idEdicao = document.getElementById('admin-cli-id').value;
+
+    const dto = {
+        nome: document.getElementById('admin-cli-nome').value,
+        cpf: document.getElementById('admin-cli-cpf').value,
+        sexo: document.getElementById('admin-cli-sexo').value,
+        email: document.getElementById('admin-cli-email').value,
+        senha: document.getElementById('admin-cli-senha').value,
+        rua: document.getElementById('admin-cli-rua').value,
+        numero: document.getElementById('admin-cli-numero').value,
+        bairro: document.getElementById('admin-cli-bairro').value,
+        cidade: document.getElementById('admin-cli-cidade').value,
+        uf: document.getElementById('admin-cli-uf').value,
+        cep: document.getElementById('admin-cli-cep').value
+    };
+
+    const url = idEdicao ? `${API_BASE_URL}/clientes/${idEdicao}` : `${API_BASE_URL}/clientes`;
+    const metodo = idEdicao ? 'PUT' : 'POST';
+
+    try {
+        const resposta = await fetch(url, {
+            method: metodo,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dto)
+        });
+
+        if (resposta.ok) {
+            alert(idEdicao ? '✏️ Cliente atualizado com sucesso!' : '✅ Cliente registado com sucesso!');
+            cancelarEdicaoCliente();
+            carregarClientesAdmin();
+        } else {
+            alert(await resposta.text());
+        }
+    } catch (e) {
+        alert("Erro de conexão ao guardar cliente.");
+    }
+}
+
+async function excluirClienteAdmin(idPessoa, nome) {
+    if (!confirm(`Deseja realmente excluir o cliente "${nome}"?`)) return;
+
+    try {
+        const resposta = await fetch(`${API_BASE_URL}/clientes/${idPessoa}`, { method: 'DELETE' });
+        const msg = await resposta.text();
+        if (resposta.ok) {
+            alert('🗑️ ' + msg);
+            carregarClientesAdmin();
+        } else {
+            alert('⚠️ ' + msg);
+        }
+    } catch (e) {
+        alert("Erro de conexão ao excluir cliente.");
+    }
+}
+
+// ==========================================
+// RELATÓRIOS & MÉTRICAS COMPLETAS (POO)
+// ==========================================
 async function atualizarMetricas() {
     let totalLivros = 0;
     let totalVendas = 0;
+    let totalVendasMes = 0;
     let faturamentoTotal = 0;
+    let faturamentoMes = 0;
     let produtoMaisVendido = "Sem dados";
+    let produtoMenosVendido = "Sem dados";
     let melhorCliente = "Sem dados";
+    let diaMaisVendas = "Sem dados";
     let textoAlertaEstoque = "";
 
     try {
@@ -396,7 +652,7 @@ async function atualizarMetricas() {
             if (livrosBaixoEstoque.length > 0) {
                 textoAlertaEstoque = "\n\n=== ALERTAS DE ESTOQUE (Mínimo Atingido) ===\n";
                 livrosBaixoEstoque.forEach(livro => {
-                    textoAlertaEstoque += `⚠️ ${livro.titulo} - Restam apenas ${livro.quantidadeEstoque} unid.\n`;
+                    textoAlertaEstoque += `⚠️ ${livro.titulo} - Restam apenas ${livro.quantidadeEstoque} unid. (Mín: ${livro.estoqueMinimo || 5})\n`;
                 });
             }
         }
@@ -410,8 +666,12 @@ async function atualizarMetricas() {
             const metricas = await respostaMetricas.json();
             faturamentoTotal = metricas.totalFaturado || 0;
             totalVendas = metricas.totalVendas || 0;
+            totalVendasMes = metricas.totalVendasMes || 0;
+            faturamentoMes = metricas.faturamentoMes || 0;
             produtoMaisVendido = metricas.produtoMaisVendido || "Sem dados";
+            produtoMenosVendido = metricas.produtoMenosVendido || "Sem dados";
             melhorCliente = metricas.melhorCliente || "Sem dados";
+            diaMaisVendas = metricas.diaMaisVendas || "Sem dados";
         }
     } catch (e) {
         console.warn("Erro ao buscar métricas de vendas.");
@@ -419,21 +679,30 @@ async function atualizarMetricas() {
 
     const cardFat = document.getElementById('card-faturamento');
     const cardVendas = document.getElementById('card-total-vendas');
+    const cardVendasMes = document.getElementById('card-vendas-mes');
+    const cardDiaMais = document.getElementById('card-dia-mais-vendas');
     const cardProd = document.getElementById('card-produto-topo');
+    const cardProdMenos = document.getElementById('card-produto-menos');
     const cardCli = document.getElementById('card-melhor-cliente');
 
     if (cardFat) cardFat.textContent = `R$ ${faturamentoTotal.toFixed(2).replace('.', ',')}`;
     if (cardVendas) cardVendas.textContent = totalVendas;
+    if (cardVendasMes) cardVendasMes.textContent = `${totalVendasMes} (R$ ${faturamentoMes.toFixed(2).replace('.', ',')})`;
+    if (cardDiaMais) cardDiaMais.textContent = diaMaisVendas;
     if (cardProd) cardProd.textContent = produtoMaisVendido;
+    if (cardProdMenos) cardProdMenos.textContent = produtoMenosVendido;
     if (cardCli) cardCli.textContent = melhorCliente;
 
     const painel = document.getElementById('texto-relatorio');
     if (painel) {
         painel.textContent = `=== RESUMO CONSOLIDADO DA TRÍADE DE PAPEL ===\n\n` +
             `Faturação Total: R$ ${faturamentoTotal.toFixed(2).replace('.', ',')}\n` +
+            `Vendas no Mês Atual: ${totalVendasMes} venda(s) — R$ ${faturamentoMes.toFixed(2).replace('.', ',')}\n` +
             `Livros Registados: ${totalLivros}\n` +
             `Pedidos Concluídos: ${totalVendas}\n` +
+            `Dia com Mais Vendas: ${diaMaisVendas}\n` +
             `Produto Mais Vendido: ${produtoMaisVendido}\n` +
+            `Produto Menos Vendido: ${produtoMenosVendido}\n` +
             `Melhor Cliente: ${melhorCliente}` +
             textoAlertaEstoque;
     }
@@ -651,35 +920,44 @@ async function filtrarPromocoes() {
 }
 
 // ==========================================
-// CONTROLO DE LOGIN DO VENDEDOR
+// CONTROLO DE LOGIN DO VENDEDOR (VALIDA NO JAVA)
 // ==========================================
 async function realizarLoginVendedor(event) {
     event.preventDefault();
     const docInput = document.getElementById('vendedor-doc');
     const doc = docInput ? docInput.value.trim() : '';
 
-    if (!doc) {
-        alert("Por favor, insira o seu CPF ou matrícula.");
-        return;
-    }
-
     try {
-        localStorage.setItem('vendedorLogadoCPF', doc);
+        const resposta = await fetch(`${API_BASE_URL}/vendedores/buscar/${encodeURIComponent(doc || ' ')}`);
+        if (!resposta.ok) {
+            const msgErro = await resposta.text();
+            alert(msgErro || "Vendedor não encontrado! Verifique o CPF ou matrícula informada.");
+            return;
+        }
+
+        const vendedor = await resposta.json();
+        limparChavesSessao();
+        localStorage.setItem('vendedorLogadoCPF', vendedor.matricula || vendedor.cpf || doc);
+        if (vendedor.nome) {
+            localStorage.setItem('vendedorLogadoNome', vendedor.nome);
+        }
 
         document.getElementById('vendedor-login-screen').classList.add('oculto');
         document.getElementById('loja-sistema').classList.remove('oculto');
 
         verificarEstadoSessao();
         carregarVitrine();
-        alert("Sessão de vendedor iniciada com sucesso! As próximas vendas ficarão registadas sob a sua responsabilidade.");
+        alert(`Bem-vindo(a), ${vendedor.nome || doc}! As próximas vendas ficarão registadas sob a sua responsabilidade.`);
     } catch (e) {
         console.error("Erro ao autenticar vendedor:", e);
-        alert("Erro ao efetuar login como vendedor.");
+        alert("Erro ao conectar ao servidor para validar o vendedor.");
     }
 }
 
 function abrirModalPerfilVendedor() {
-    alert("Perfil do Vendedor - CPF/Matrícula: " + localStorage.getItem('vendedorLogadoCPF'));
+    const nome = localStorage.getItem('vendedorLogadoNome') || 'Vendedor';
+    const doc = localStorage.getItem('vendedorLogadoCPF') || '';
+    alert(`Perfil do Vendedor\nNome: ${nome}\nMatrícula/CPF: ${doc}`);
 }
 
 async function abrirVendasRealizadas() {
@@ -745,21 +1023,23 @@ async function abrirVendasRealizadas() {
 }
 
 // ==========================================
-// CADASTRO DE FUNCIONÁRIO (ADMIN)
+// GESTÃO DE FUNCIONÁRIOS (CADASTRO, ALTERAÇÃO, PROMOÇÃO E DEMISSÃO)
 // ==========================================
 async function realizarCadastroVendedor(event) {
     event.preventDefault();
 
     const tel = document.getElementById('vend-telefone').value.trim();
+    const salarioVal = document.getElementById('vend-salario').value;
+    const dataVal = document.getElementById('vend-data').value;
 
     const vendedorDTO = {
-        cpf: document.getElementById('vend-cpf').value.trim(),
-        nome: document.getElementById('vend-nome').value.trim(),
-        matricula: document.getElementById('vend-matricula').value.trim(),
-        email: document.getElementById('vend-email').value.trim(),
-        senha: document.getElementById('vend-senha') ? document.getElementById('vend-senha').value.trim() : '123456',
-        dataEntrada: document.getElementById('vend-data').value,
-        salario: parseFloat(document.getElementById('vend-salario').value) || 0.0,
+        cpf: document.getElementById('vend-cpf').value,
+        nome: document.getElementById('vend-nome').value,
+        matricula: document.getElementById('vend-matricula').value,
+        email: document.getElementById('vend-email').value,
+        senha: document.getElementById('vend-senha') ? document.getElementById('vend-senha').value : '123456',
+        dataEntrada: dataVal === '' ? null : dataVal,
+        salario: salarioVal === '' ? null : parseFloat(salarioVal),
         telefones: tel ? [tel] : []
     };
 
@@ -773,13 +1053,117 @@ async function realizarCadastroVendedor(event) {
         if (resposta.ok) {
             alert('🎉 Funcionário registado com sucesso no sistema!');
             document.getElementById('form-cad-vendedor').reset();
+            carregarVendedoresAdmin();
         } else {
             const erroMsg = await resposta.text();
-            alert('Erro ao registar funcionário: ' + erroMsg);
+            alert(erroMsg);
         }
     } catch (e) {
         console.error("Erro de conexão:", e);
         alert("Não foi possível conectar ao servidor para registar o funcionário.");
+    }
+}
+
+async function carregarVendedoresAdmin() {
+    const container = document.getElementById('lista-vendedores-admin');
+    if (!container) return;
+
+    try {
+        const resposta = await fetch(`${API_BASE_URL}/vendedores`);
+        if (!resposta.ok) return;
+
+        const vendedores = await resposta.json();
+        container.innerHTML = '';
+
+        if (!vendedores || vendedores.length === 0) {
+            container.innerHTML = '<p class="msg-vazia">Nenhum vendedor registado.</p>';
+            return;
+        }
+
+        vendedores.forEach(v => {
+            const ativo = v.ativo !== false;
+            const statusHtml = ativo
+                ? '<span style="color:#3d7a47; font-weight:700;">● Ativo</span>'
+                : '<span style="color:#d9534f; font-weight:700;">● Desligado</span>';
+
+            const item = document.createElement('div');
+            item.className = 'item-lista-admin';
+
+            const nomeEscapado = (v.nome || '').replace(/'/g, "\\'");
+            item.innerHTML = `
+                <div>
+                    <strong class="item-titulo-admin">${v.nome}</strong> (${statusHtml})<br>
+                    <span class="item-sub-admin">Matrícula: ${v.matricula} | CPF: ${v.cpf} | Salário: R$ ${Number(v.salario || 0).toFixed(2)}</span><br>
+                    <span class="item-sub-admin">E-mail: ${v.email || 'N/D'}</span>
+                </div>
+                <div class="acoes-card-admin">
+                    <button type="button" class="btn-mini-acao btn-mini-editar" onclick="editarSalarioVendedor(${v.idPessoa}, '${nomeEscapado}', ${v.salario || 0})">✏️ Salário</button>
+                    ${ativo ? `<button type="button" class="btn-mini-acao btn-mini-promover" onclick="promoverVendedorAdmin(${v.idPessoa}, '${nomeEscapado}')">⬆️ Promover Admin</button>` : ''}
+                    ${ativo ? `<button type="button" class="btn-mini-acao btn-mini-excluir" onclick="demitirVendedorAdmin(${v.idPessoa}, '${nomeEscapado}')">🚫 Demitir</button>` : ''}
+                </div>
+            `;
+            container.appendChild(item);
+        });
+    } catch (e) {
+        container.innerHTML = '<p class="msg-erro">Erro ao carregar equipa de vendedores.</p>';
+    }
+}
+
+async function editarSalarioVendedor(idPessoa, nome, salarioAtual) {
+    const novoValor = prompt(`Informe o novo salário para ${nome} (atual: R$ ${Number(salarioAtual).toFixed(2)}):`, salarioAtual);
+    if (novoValor === null) return;
+
+    const salarioNumerico = novoValor.trim() === '' ? null : parseFloat(novoValor.replace(',', '.'));
+
+    try {
+        const resposta = await fetch(`${API_BASE_URL}/vendedores/${idPessoa}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ salario: salarioNumerico })
+        });
+
+        if (resposta.ok) {
+            alert('✅ Salário atualizado com sucesso!');
+            carregarVendedoresAdmin();
+        } else {
+            alert(await resposta.text());
+        }
+    } catch (e) {
+        alert("Erro de conexão ao atualizar salário.");
+    }
+}
+
+async function promoverVendedorAdmin(idPessoa, nome) {
+    if (!confirm(`Deseja promover "${nome}" para a função de Administrador(a)?`)) return;
+
+    try {
+        const resposta = await fetch(`${API_BASE_URL}/vendedores/${idPessoa}/promover-admin`, { method: 'POST' });
+        if (resposta.ok) {
+            const dados = await resposta.json();
+            alert('🎉 ' + dados.mensagem);
+            carregarVendedoresAdmin();
+        } else {
+            alert(await resposta.text());
+        }
+    } catch (e) {
+        alert("Erro de conexão ao promover funcionário.");
+    }
+}
+
+async function demitirVendedorAdmin(idPessoa, nome) {
+    if (!confirm(`Confirmar o desligamento/demissão do funcionário "${nome}"?`)) return;
+
+    try {
+        const resposta = await fetch(`${API_BASE_URL}/vendedores/${idPessoa}`, { method: 'DELETE' });
+        if (resposta.ok) {
+            const dados = await resposta.json();
+            alert('📋 ' + dados.mensagem);
+            carregarVendedoresAdmin();
+        } else {
+            alert(await resposta.text());
+        }
+    } catch (e) {
+        alert("Erro de conexão ao processar demissão.");
     }
 }
 
@@ -802,19 +1186,19 @@ async function realizarCadastroCliente(event) {
     const tel = document.getElementById('cad-telefone').value.trim();
 
     const clienteDTO = {
-        nome: document.getElementById('cad-nome').value.trim(),
-        cpf: document.getElementById('cad-cpf').value.trim(),
+        nome: document.getElementById('cad-nome').value,
+        cpf: document.getElementById('cad-cpf').value,
         telefones: tel ? [tel] : [],
-        email: document.getElementById('cad-email').value.trim(),
-        senha: document.getElementById('cad-senha').value.trim(),
+        email: document.getElementById('cad-email').value,
+        senha: document.getElementById('cad-senha').value,
         sexo: document.getElementById('cad-sexo').value,
-        rua: document.getElementById('cad-rua').value.trim(),
-        numero: document.getElementById('cad-numero').value.trim(),
-        bairro: document.getElementById('cad-bairro').value.trim(),
-        cidade: document.getElementById('cad-cidade').value.trim(),
-        uf: document.getElementById('cad-uf').value.trim().toUpperCase(),
-        cep: document.getElementById('cad-cep').value.trim(),
-        cpfIndicador: document.getElementById('cad-cpf-indicador').value.trim()
+        rua: document.getElementById('cad-rua').value,
+        numero: document.getElementById('cad-numero').value,
+        bairro: document.getElementById('cad-bairro').value,
+        cidade: document.getElementById('cad-cidade').value,
+        uf: document.getElementById('cad-uf').value,
+        cep: document.getElementById('cad-cep').value,
+        cpfIndicador: document.getElementById('cad-cpf-indicador').value
     };
 
     try {
@@ -830,7 +1214,7 @@ async function realizarCadastroCliente(event) {
             fecharModalCadastroCliente();
         } else {
             const erroMsg = await resposta.text();
-            alert('Erro ao registar cliente: ' + erroMsg);
+            alert(erroMsg);
         }
     } catch (e) {
         console.error("Erro de conexão:", e);
@@ -846,11 +1230,6 @@ async function entrarAreaCliente() {
     const senhaInput = document.getElementById('login-cliente-senha');
     const senha = senhaInput ? senhaInput.value.trim() : '';
 
-    if (!identificador || !senha) {
-        alert("Por favor, insira o seu CPF/e-mail e a palavra-passe.");
-        return;
-    }
-
     try {
         const resposta = await fetch(`${API_BASE_URL}/auth/login-cliente`, {
             method: 'POST',
@@ -861,6 +1240,7 @@ async function entrarAreaCliente() {
         const dados = await resposta.json();
 
         if (resposta.ok && dados.sucesso && dados.cliente) {
+            limparChavesSessao();
             const cli = dados.cliente;
             localStorage.setItem('clienteLogadoId', cli.idPessoa);
             localStorage.setItem('clienteLogadoCPF', cli.cpf);
@@ -928,12 +1308,7 @@ async function registrarIndicacaoCliente(event) {
     }
 
     const inputCpf = document.getElementById('input-cpf-indicado');
-    const cpfIndicado = inputCpf ? inputCpf.value.trim() : '';
-
-    if (!cpfIndicado) {
-        alert("Informe o CPF do amigo que deseja indicar.");
-        return;
-    }
+    const cpfIndicado = inputCpf ? inputCpf.value : '';
 
     try {
         const resposta = await fetch(`${API_BASE_URL}/clientes/${idIndicador}/indicar`, {
@@ -942,13 +1317,14 @@ async function registrarIndicacaoCliente(event) {
             body: JSON.stringify({ cpfIndicado })
         });
 
-        const dados = await resposta.json();
-        if (resposta.ok && dados.sucesso) {
+        if (resposta.ok) {
+            const dados = await resposta.json();
             alert("🎉 " + dados.mensagem);
             if (inputCpf) inputCpf.value = '';
             carregarClientesIndicados();
         } else {
-            alert(dados.mensagem || "Não foi possível registrar a indicação.");
+            const erroTxt = await resposta.text();
+            alert(erroTxt || "Não foi possível registrar a indicação.");
         }
     } catch (e) {
         console.error("Erro ao registrar indicação:", e);
@@ -1191,11 +1567,6 @@ function alternarPagamento() {
 // ETAPA 1: ABRIR TELA DE CHECKOUT E PRÉ-PREENCHER DADOS
 // ==========================================
 function abrirCheckoutDetalhado() {
-    if (carrinho.length === 0) {
-        alert("O seu carrinho está vazio!");
-        return;
-    }
-
     const cpfClienteLogado = localStorage.getItem('clienteLogadoCPF');
     const nomeClienteLogado = localStorage.getItem('clienteLogadoNome');
     const vendedorCpf = localStorage.getItem('vendedorLogadoCPF');
@@ -1206,29 +1577,13 @@ function abrirCheckoutDetalhado() {
 
     if (vendedorCpf && !cpfClienteLogado) {
         const inputBalcao = document.getElementById('checkout-cliente-cpf');
-        const cpfBalcao = inputBalcao ? inputBalcao.value.trim() : '';
-
-        if (!cpfBalcao) {
-            alert("⚠️ Por favor, insira o CPF do cliente no campo do carrinho antes de continuar.");
-            if (inputBalcao) inputBalcao.focus();
-            return;
-        }
-        cpfInicial = cpfBalcao;
+        cpfInicial = inputBalcao ? inputBalcao.value.trim() : '';
     }
 
     if (!cpfInicial && !vendedorCpf) {
         alert("⚠️ Sessão não autenticada. Faça login como Cliente ou Vendedor.");
         toggleCarrinho();
         abrirTelaEscolhaLogin();
-        return;
-    }
-
-    const metodoPagamentoInput = document.querySelector('input[name="pagamento"]:checked');
-    const formaPagamento = metodoPagamentoInput ? metodoPagamentoInput.value : 'CARTAO';
-    const numeroCartao = document.getElementById('checkout-cartao') ? document.getElementById('checkout-cartao').value.trim() : '';
-
-    if (formaPagamento === 'CARTAO' && !numeroCartao) {
-        alert("Por favor, insira o número do cartão no carrinho antes de continuar.");
         return;
     }
 
@@ -1265,32 +1620,27 @@ function fecharCheckoutDetalhado() {
 }
 
 // ==========================================
-// ETAPA 2: CONFIRMAR COMPRA E GERAR FATURA
+// ETAPA 2: CONFIRMAR COMPRA E GERAR FATURA (VALIDAÇÃO NO JAVA)
 // ==========================================
 async function confirmarCompraFinal(event) {
     event.preventDefault();
 
-    const cpfClienteFinal = document.getElementById('checkout-final-cpf').value.trim();
-    const nomeClienteFinal = document.getElementById('checkout-final-nome').value.trim();
-    const rua = document.getElementById('checkout-final-rua').value.trim();
-    const numero = document.getElementById('checkout-final-numero').value.trim();
-    const bairro = document.getElementById('checkout-final-bairro').value.trim();
-    const cidade = document.getElementById('checkout-final-cidade').value.trim();
-    const uf = document.getElementById('checkout-final-uf').value.trim().toUpperCase();
+    const cpfClienteFinal = document.getElementById('checkout-final-cpf').value;
+    const nomeClienteFinal = document.getElementById('checkout-final-nome').value;
+    const rua = document.getElementById('checkout-final-rua').value;
+    const numero = document.getElementById('checkout-final-numero').value;
+    const bairro = document.getElementById('checkout-final-bairro').value;
+    const cidade = document.getElementById('checkout-final-cidade').value;
+    const uf = document.getElementById('checkout-final-uf').value;
     const cepEl = document.getElementById('checkout-final-cep');
-    const cep = cepEl ? cepEl.value.trim() : '55150-000';
+    const cep = cepEl ? cepEl.value : '55150-000';
     const vendedorCpf = localStorage.getItem('vendedorLogadoCPF') || null;
 
-    if (!cpfClienteFinal || !nomeClienteFinal || !rua || !numero || !bairro || !cidade || !uf) {
-        alert("Por favor, preencha todos os campos obrigatórios de identificação e endereço.");
-        return;
-    }
-
-    const enderecoFinal = `${rua}, nº ${numero} - ${bairro}, ${cidade} - ${uf} (${cep})`;
+    const enderecoFinal = `${rua.trim()}, nº ${numero.trim()} - ${bairro.trim()}, ${cidade.trim()} - ${uf.trim().toUpperCase()} (${cep.trim()})`;
 
     const metodoPagamentoInput = document.querySelector('input[name="pagamento"]:checked');
     const formaPagamento = metodoPagamentoInput ? metodoPagamentoInput.value : 'CARTAO';
-    const numeroCartao = document.getElementById('checkout-cartao') ? document.getElementById('checkout-cartao').value.trim() : '';
+    const numeroCartao = document.getElementById('checkout-cartao') ? document.getElementById('checkout-cartao').value : '';
 
     const itensDTO = carrinho.map(item => ({
         livroId: item.id,
@@ -1335,7 +1685,7 @@ async function confirmarCompraFinal(event) {
             exibirModalFatura(pedidoCriado);
         } else {
             const erroTexto = await resposta.text();
-            alert("Erro ao finalizar compra: " + (erroTexto || "Verifique os dados e o stock dos livros."));
+            alert(erroTexto || "Verifique os dados e o stock dos livros.");
         }
     } catch (e) {
         console.error("Erro na requisição de compra:", e);

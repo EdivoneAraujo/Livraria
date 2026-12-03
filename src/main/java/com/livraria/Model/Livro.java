@@ -1,6 +1,7 @@
 package com.livraria.Model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.livraria.Exception.RegraNegocioException;
 import jakarta.persistence.*;
 import java.util.HashSet;
 import java.util.Set;
@@ -49,7 +50,31 @@ public class Livro {
     // Atributo derivado (calculado dinamicamente comparando estoque atual e mínimo)
     @Transient
     public boolean isAlertaEstoque() {
-        return quantidadeEstoque != null && estoqueMinimo != null && quantidadeEstoque <= estoqueMinimo;
+        int atual = (this.quantidadeEstoque != null) ? this.quantidadeEstoque : 0;
+        int minimo = (this.estoqueMinimo != null) ? this.estoqueMinimo : 5;
+        return atual <= minimo;
+    }
+
+    // Regras de negócio encapsuladas na própria entidade (POO)
+    public void baixarEstoque(int quantidade) {
+        if (quantidade <= 0) {
+            throw new RegraNegocioException("Validação Java: A quantidade da venda deve ser maior que zero.");
+        }
+        int atual = (this.quantidadeEstoque != null) ? this.quantidadeEstoque : 0;
+        if (atual < quantidade) {
+            throw new RegraNegocioException(
+                    "Validação Java: Estoque insuficiente para '" + this.titulo + "'. Disponível: " + atual + " unid."
+            );
+        }
+        this.quantidadeEstoque = atual - quantidade;
+    }
+
+    public void reporEstoque(int quantidade) {
+        if (quantidade <= 0) {
+            throw new RegraNegocioException("Validação Java: A quantidade comprada para reposição deve ser maior que zero.");
+        }
+        int atual = (this.quantidadeEstoque != null) ? this.quantidadeEstoque : 0;
+        this.quantidadeEstoque = atual + quantidade;
     }
 
     // Getters e Setters

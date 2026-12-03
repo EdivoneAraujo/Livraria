@@ -38,72 +38,35 @@ public class ClienteController {
     }
 
     @PostMapping
-    public ResponseEntity<?> cadastrarCliente(@RequestBody CadastroClienteDTO dto) {
-        try {
-            Cliente salvo = clienteService.cadastrarComIndicacao(dto);
-            return ResponseEntity.ok(salvo);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
-    }
-
-    // Endpoint para um cliente indicar outro cliente pelo CPF
-    @PostMapping("/{idIndicador}/indicar")
-    public ResponseEntity<?> indicarCliente(@PathVariable Long idIndicador, @RequestBody Map<String, String> payload) {
-        try {
-            String cpfIndicado = payload.get("cpfIndicado");
-            if (cpfIndicado == null || cpfIndicado.isBlank()) {
-                return ResponseEntity.badRequest().body("Informe o CPF do cliente a ser indicado.");
-            }
-            Cliente indicado = clienteService.registrarIndicacao(idIndicador, cpfIndicado);
-            return ResponseEntity.ok(Map.of(
-                    "sucesso", true,
-                    "mensagem", "Indicação registrada com sucesso para " + indicado.getNome() + "!",
-                    "indicado", indicado
-            ));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "sucesso", false,
-                    "mensagem", e.getMessage()
-            ));
-        }
-    }
-
-    // Lista todos os clientes que foram indicados por um cliente específico
-    @GetMapping("/{idIndicador}/indicados")
-    public ResponseEntity<List<Cliente>> listarIndicados(@PathVariable Long idIndicador) {
-        return ResponseEntity.ok(clienteService.listarIndicadosPor(idIndicador));
+    public ResponseEntity<Cliente> cadastrarCliente(@RequestBody CadastroClienteDTO dto) {
+        return ResponseEntity.ok(clienteService.cadastrarComIndicacao(dto));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Cliente> atualizar(@PathVariable Long id, @RequestBody Cliente clienteAtualizado) {
-        return clienteService.buscarPorId(id).map(cliente -> {
-            cliente.setNome(clienteAtualizado.getNome());
-            cliente.setEmail(clienteAtualizado.getEmail());
-            if (clienteAtualizado.getTelefones() != null && !clienteAtualizado.getTelefones().isEmpty()) {
-                cliente.setTelefones(clienteAtualizado.getTelefones());
-            }
-            if (clienteAtualizado.getSenha() != null && !clienteAtualizado.getSenha().isBlank()) {
-                cliente.setSenha(clienteAtualizado.getSenha());
-            }
-            cliente.setSexo(clienteAtualizado.getSexo());
-            cliente.setRua(clienteAtualizado.getRua());
-            cliente.setNumero(clienteAtualizado.getNumero());
-            cliente.setBairro(clienteAtualizado.getBairro());
-            cliente.setCidade(clienteAtualizado.getCidade());
-            cliente.setUf(clienteAtualizado.getUf());
-            cliente.setCep(clienteAtualizado.getCep());
-
-            return ResponseEntity.ok(clienteService.guardar(cliente));
-        }).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<Cliente> atualizarCliente(@PathVariable Long id, @RequestBody CadastroClienteDTO dto) {
+        return ResponseEntity.ok(clienteService.atualizar(id, dto));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        if (clienteService.buscarPorId(id).isPresent()) {
-            clienteService.eliminar(id);
-            return ResponseEntity.noContent().build();
-        }
-        return ResponseEntity.notFound().build();
+    public ResponseEntity<String> excluirCliente(@PathVariable Long id) {
+        clienteService.eliminar(id);
+        return ResponseEntity.ok("Cliente excluído com sucesso.");
+    }
+
+    @PostMapping("/{id}/indicar")
+    public ResponseEntity<?> indicarCliente(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> payload) {
+        String cpfIndicado = (payload != null) ? payload.get("cpfIndicado") : null;
+        Cliente indicado = clienteService.registrarIndicacao(id, cpfIndicado);
+        return ResponseEntity.ok(Map.of(
+                "sucesso", true,
+                "mensagem", "Indicação registada com sucesso para " + indicado.getNome() + "!"
+        ));
+    }
+
+    @GetMapping("/{id}/indicados")
+    public ResponseEntity<List<Cliente>> listarIndicados(@PathVariable Long id) {
+        return ResponseEntity.ok(clienteService.listarIndicadosPor(id));
     }
 }

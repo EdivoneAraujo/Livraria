@@ -1,9 +1,12 @@
 package com.livraria.Service;
 
+import com.livraria.Exception.RegraNegocioException;
 import com.livraria.Model.Autor;
 import com.livraria.Model.Livro;
 import com.livraria.Repository.AutorRepository;
+import com.livraria.Repository.ItemPedidoRepository;
 import com.livraria.Repository.LivroRepository;
+import com.livraria.Util.ValidadorDominio;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +25,9 @@ public class LivroService {
     @Autowired
     private AutorRepository autorRepository;
 
+    @Autowired
+    private ItemPedidoRepository itemPedidoRepository;
+
     public List<Livro> listarTodos() {
         return livroRepository.findAll();
     }
@@ -32,15 +38,97 @@ public class LivroService {
 
     @Transactional
     public Livro guardar(Livro livro) {
-        if (livro.getAutores() == null || livro.getAutores().isEmpty()) {
-            throw new IllegalArgumentException("O livro deve possuir pelo menos um autor.");
+        validarCamposLivro(livro);
+        livro.setTitulo(livro.getTitulo().trim());
+        livro.setTematica(livro.getTematica().trim());
+
+        if (livro.getEstoqueMinimo() == null) {
+            livro.setEstoqueMinimo(5);
+        } else {
+            ValidadorDominio.validarQuantidadePositiva(livro.getEstoqueMinimo(), "Estoque Mínimo");
         }
 
+        if (livro.getImagem() == null || livro.getImagem().isBlank()) {
+            livro.setImagem("img/capa.png");
+        }
+
+        livro.setAutores(resolverAutores(livro.getAutores()));
+        return livroRepository.save(livro);
+    }
+
+    @Transactional
+    public Livro atualizar(Long id, Livro dadosAtualizados) {
+        Livro existente = livroRepository.findById(id)
+                .orElseThrow(() -> new RegraNegocioException("Validação Java: Livro não encontrado (ID: " + id + ")."));
+
+        validarCamposLivro(dadosAtualizados);
+
+        existente.setTitulo(dadosAtualizados.getTitulo().trim());
+        existente.setTematica(dadosAtualizados.getTematica().trim());
+        existente.setPreco(dadosAtualizados.getPreco());
+        existente.setQuantidadeEstoque(dadosAtualizados.getQuantidadeEstoque());
+
+        if (dadosAtualizados.getEstoqueMinimo() != null) {
+            ValidadorDominio.validarQuantidadePositiva(dadosAtualizados.getEstoqueMinimo(), "Estoque Mínimo");
+            existente.setEstoqueMinimo(dadosAtualizados.getEstoqueMinimo());
+        }
+
+        if (dadosAtualizados.getImagem() != null && !dadosAtualizados.getImagem().isBlank()) {
+            existente.setImagem(dadosAtualizados.getImagem().trim());
+        }
+
+        existente.setAutores(resolverAutores(dadosAtualizados.getAutores()));
+        return livroRepository.save(existente);
+    }
+
+    // Gestão de Compras / Reposição de Estoque
+    @Transactional
+    public Livro registrarCompraReposicao(Long idLivro, Integer quantidadeComprada) {
+        ValidadorDominio.validarQuantidadePositiva(quantidadeComprada, "Quantidade de Reposição");
+
+        Livro livro = livroRepository.findById(idLivro)
+                .orElseThrow(() -> new RegraNegocioException("Validação Java: Livro não encontrado para reposição (ID: " + idLivro + ")."));
+
+        livro.reporEstoque(quantidadeComprada);
+        return livroRepository.save(livro);
+    }
+
+    @Transactional
+    public void eliminar(Long id) {
+        Livro livro = livroRepository.findById(id)
+                .orElseThrow(() -> new RegraNegocioException("Validação Java: Livro não encontrado para exclusão (ID: " + id + ")."));
+
+        if (itemPedidoRepository.existsByLivroIdLivro(id)) {
+            throw new RegraNegocioException(
+                    "Validação Java: Este livro já possui pedidos/faturas vinculadas e não pode ser excluído. Edite-o e zere o estoque para ocultá-lo da vitrine."
+            );
+        }
+
+        livro.getAutores().clear();
+        livroRepository.save(livro);
+        livroRepository.delete(livro);
+    }
+
+    private void validarCamposLivro(Livro livro) {
+        if (livro == null) {
+            throw new RegraNegocioException("Validação Java: Os dados do livro não foram enviados.");
+        }
+        ValidadorDominio.validarTextoObrigatorio(livro.getTitulo(), "Título do Livro");
+        ValidadorDominio.validarTextoObrigatorio(livro.getTematica(), "Temática");
+        ValidadorDominio.validarValorPositivo(livro.getPreco(), "Preço");
+        ValidadorDominio.validarNaoNegativo(livro.getQuantidadeEstoque(), "Quantidade em Estoque");
+
+        if (livro.getAutores() == null || livro.getAutores().isEmpty()) {
+            throw new RegraNegocioException("Validação Java: O livro deve possuir pelo menos um autor.");
+        }
+    }
+
+    private Set<Autor> resolverAutores(Set<Autor> autoresRecebidos) {
         Set<Autor> autoresResolvidos = new HashSet<>();
-        for (Autor autorRecebido : livro.getAutores()) {
+        for (Autor autorRecebido : autoresRecebidos) {
             if (autorRecebido.getIdAutor() != null) {
                 Autor autorExistente = autorRepository.findById(autorRecebido.getIdAutor())
-                        .orElseThrow(() -> new IllegalArgumentException("Autor não encontrado (ID: " + autorRecebido.getIdAutor() + ")."));
+                        .orElseThrow(() -> new RegraNegocioException("Validação Java: Autor não encontrado (ID: " + autorRecebido.getIdAutor() + ")."));
                 autoresResolvidos.add(autorExistente);
             } else if (autorRecebido.getNome() != null && !autorRecebido.getNome().isBlank()) {
                 String nomeAutor = autorRecebido.getNome().trim();
@@ -48,15 +136,9 @@ public class LivroService {
                         .orElseGet(() -> autorRepository.save(new Autor(nomeAutor)));
                 autoresResolvidos.add(autor);
             } else {
-                throw new IllegalArgumentException("Informe o ID ou o nome do autor.");
+                throw new RegraNegocioException("Validação Java: Informe o nome válido de cada autor.");
             }
         }
-
-        livro.setAutores(autoresResolvidos);
-        return livroRepository.save(livro);
-    }
-
-    public void eliminar(Long id) {
-        livroRepository.deleteById(id);
+        return autoresResolvidos;
     }
 }

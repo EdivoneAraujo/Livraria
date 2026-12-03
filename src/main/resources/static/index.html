@@ -31,10 +31,11 @@
 
         <!-- Menu: Painel Administrativo -->
         <div id="nav-mode-admin" class="nav-subgrupo oculto">
-            <a href="#" id="nav-livros" class="ativo" onclick="mostrarAba('livros', event)">Acervo</a>
+            <a href="#" id="nav-livros" class="ativo" onclick="mostrarAba('livros', event)">Acervo & Compras</a>
+            <a href="#" id="nav-clientes-admin" onclick="mostrarAba('clientes-admin', event)">Clientes</a>
             <a href="#" id="nav-faturas" onclick="mostrarAba('faturas', event)">Faturas</a>
             <a href="#" id="nav-relatorios" onclick="mostrarAba('relatorios', event)">Relatórios & Métricas</a>
-            <a href="#" id="nav-funcionario" onclick="mostrarAba('funcionario', event)">Registrar Funcionário</a>
+            <a href="#" id="nav-funcionario" onclick="mostrarAba('funcionario', event)">Funcionários</a>
         </div>
 
         <!-- Menu: Área do Cliente -->
@@ -172,24 +173,70 @@
 <div id="app-sistema" class="admin-container oculto">
     <div class="admin-conteudo-largura admin-margem-topo">
 
-        <!-- ABA 1: GESTÃO DO ACERVO LITERÁRIO -->
+        <!-- ABA 1: GESTÃO DO ACERVO LITERÁRIO & COMPRAS (REPOSIÇÃO) -->
         <div id="livros" class="aba-conteudo active admin-flex-livros">
             <div class="card-painel card-formulario">
-                <h3 class="admin-card-titulo">Adicionar Novo Livro ao Acervo</h3>
-                <form id="form-cad-livro" onsubmit="cadastrarLivroAdmin(event)">
-                    <div class="form-group"><label>Título do Livro</label><input type="text" id="livro-titulo" required placeholder="Ex: Dom Casmurro"></div>
-                    <div class="form-group"><label>Autor</label><input type="text" id="livro-autor" required placeholder="Ex: Machado de Assis"></div>
-                    <div class="form-group"><label>Preço (R$)</label><input type="number" step="0.01" id="livro-preco" required placeholder="49.90"></div>
-                    <div class="form-group"><label>Qtd. Estoque</label><input type="number" id="livro-estoque" required placeholder="20"></div>
-                    <div class="form-group"><label>Temática</label><input type="text" id="livro-tematica" required placeholder="Literatura Clássica"></div>
+                <h3 class="admin-card-titulo" id="titulo-form-livro">Adicionar Novo Livro ao Acervo</h3>
+                <form id="form-cad-livro" onsubmit="cadastrarLivroAdmin(event)" novalidate>
+                    <input type="hidden" id="livro-id-edicao" value="">
+                    <div class="form-group"><label>Título do Livro</label><input type="text" id="livro-titulo" placeholder="Ex: Dom Casmurro"></div>
+                    <div class="form-group"><label>Autor(es) (separados por vírgula)</label><input type="text" id="livro-autor" placeholder="Ex: Machado de Assis"></div>
+                    <div class="checkout-grid-rua-numero">
+                        <div class="form-group"><label>Preço (R$)</label><input type="number" step="0.01" id="livro-preco" placeholder="49.90"></div>
+                        <div class="form-group"><label>Qtd. Estoque</label><input type="number" id="livro-estoque" placeholder="20"></div>
+                    </div>
+                    <div class="checkout-grid-rua-numero">
+                        <div class="form-group"><label>Temática</label><input type="text" id="livro-tematica" placeholder="Literatura Clássica"></div>
+                        <div class="form-group"><label>Estoque Mínimo</label><input type="number" id="livro-estoque-minimo" value="5" placeholder="5"></div>
+                    </div>
                     <div class="form-group"><label>URL da Imagem / Capa</label><input type="text" id="livro-imagem" placeholder="img/capa.png"></div>
-                    <button type="submit" class="btn-primario btn-espacamento-superior">Registrar Livro</button>
+                    <button type="submit" id="btn-submit-livro" class="btn-primario btn-espacamento-superior">Registrar Livro</button>
+                    <button type="button" id="btn-cancelar-edicao-livro" class="btn-cancelar oculto" onclick="cancelarEdicaoLivro()">Cancelar Edição</button>
                 </form>
             </div>
 
             <div class="card-painel card-catalogo lista-acervo">
                 <h3 class="admin-card-titulo">Catálogo Atual no Sistema</h3>
+                <p class="admin-sub-texto" style="margin-bottom: 0.8rem;">Gerencie o acervo, registre compras de reposição, edite dados ou remova títulos.</p>
                 <div class="scroll-area" id="lista-acervo-admin">
+                    <!-- Lista carregada via JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ABA EXTRA: GESTÃO DE CLIENTES (CRUD COMPLETO) -->
+        <div id="clientes-admin" class="aba-conteudo oculto admin-flex-livros">
+            <div class="card-painel card-formulario">
+                <h3 class="admin-card-titulo" id="titulo-form-cliente">Cadastrar / Editar Cliente</h3>
+                <form id="form-admin-cliente" onsubmit="salvarClienteAdmin(event)" novalidate>
+                    <input type="hidden" id="admin-cli-id" value="">
+                    <div class="form-group"><label>Nome Completo</label><input type="text" id="admin-cli-nome" placeholder="Nome completo"></div>
+                    <div class="checkout-grid-rua-numero">
+                        <div class="form-group"><label>CPF</label><input type="text" id="admin-cli-cpf" placeholder="000.000.000-00"></div>
+                        <div class="form-group"><label>Sexo</label><select id="admin-cli-sexo"><option value="Feminino">Feminino</option><option value="Masculino">Masculino</option><option value="Outro">Outro</option></select></div>
+                    </div>
+                    <div class="checkout-grid-rua-numero">
+                        <div class="form-group"><label>E-mail</label><input type="text" id="admin-cli-email" placeholder="cliente@email.com"></div>
+                        <div class="form-group"><label>Palavra-passe</label><input type="password" id="admin-cli-senha" placeholder="******"></div>
+                    </div>
+                    <div class="checkout-grid-rua-numero">
+                        <div class="form-group"><label>Rua / Logradouro</label><input type="text" id="admin-cli-rua"></div>
+                        <div class="form-group"><label>Número</label><input type="text" id="admin-cli-numero"></div>
+                    </div>
+                    <div class="checkout-grid-bairro-cidade-uf">
+                        <div class="form-group"><label>Bairro</label><input type="text" id="admin-cli-bairro"></div>
+                        <div class="form-group"><label>Cidade</label><input type="text" id="admin-cli-cidade"></div>
+                        <div class="form-group"><label>UF</label><input type="text" id="admin-cli-uf" value="PE" maxlength="2"></div>
+                    </div>
+                    <div class="form-group"><label>CEP</label><input type="text" id="admin-cli-cep" value="55150-000" maxlength="9"></div>
+                    <button type="submit" id="btn-submit-cliente" class="btn-primario btn-espacamento-superior">Registrar Cliente</button>
+                    <button type="button" id="btn-cancelar-edicao-cliente" class="btn-cancelar oculto" onclick="cancelarEdicaoCliente()">Cancelar Edição</button>
+                </form>
+            </div>
+
+            <div class="card-painel card-catalogo">
+                <h3 class="admin-card-titulo">Clientes Registados</h3>
+                <div class="scroll-area" id="lista-clientes-admin">
                     <!-- Lista carregada via JS -->
                 </div>
             </div>
@@ -216,7 +263,10 @@
             <div class="metrics-grid">
                 <div class="metric-card"><span>FATURAMENTO TOTAL</span><h4 id="card-faturamento">R$ 0,00</h4></div>
                 <div class="metric-card"><span>TOTAL DE VENDAS</span><h4 id="card-total-vendas">0</h4></div>
+                <div class="metric-card"><span>VENDAS NO MÊS</span><h4 id="card-vendas-mes">0</h4></div>
+                <div class="metric-card"><span>DIA COM MAIS VENDAS</span><h4 id="card-dia-mais-vendas">-</h4></div>
                 <div class="metric-card"><span>MAIS VENDIDO</span><h4 id="card-produto-topo">-</h4></div>
+                <div class="metric-card"><span>MENOS VENDIDO</span><h4 id="card-produto-menos">-</h4></div>
                 <div class="metric-card"><span>MELHOR CLIENTE</span><h4 id="card-melhor-cliente">-</h4></div>
             </div>
             <div class="card-painel card-full-width">
@@ -227,22 +277,28 @@
             </div>
         </div>
 
-        <!-- ABA 4: REGISTAR FUNCIONÁRIO -->
-        <div id="funcionario" class="aba-conteudo oculto">
-            <div class="card-painel card-centralizado-medio">
+        <!-- ABA 4: REGISTAR E GERIR FUNCIONÁRIOS -->
+        <div id="funcionario" class="aba-conteudo oculto admin-flex-livros">
+            <div class="card-painel card-formulario">
                 <h3 class="admin-card-titulo">Registrar Novo Funcionário (Vendedor)</h3>
-                <p class="admin-sub-texto"></p>
-                <form id="form-cad-vendedor" onsubmit="realizarCadastroVendedor(event)">
-                    <div class="form-group"><label>CPF (Chave Primária / Pessoa)</label><input type="text" id="vend-cpf" required placeholder="000.000.000-00"></div>
-                    <div class="form-group"><label>Nome Completo</label><input type="text" id="vend-nome" required placeholder="Nome do funcionário"></div>
-                    <div class="form-group"><label>Matrícula</label><input type="text" id="vend-matricula" required placeholder="Ex: VEND003"></div>
-                    <div class="form-group"><label>E-mail</label><input type="email" id="vend-email" required placeholder="vendedor@livraria.com"></div>
-                    <div class="form-group"><label>Data de Entrada</label><input type="date" id="vend-data" required></div>
-                    <div class="form-group"><label>Tempo de Serviço (anos)</label><input type="number" id="vend-tempo" required value="1"></div>
-                    <div class="form-group"><label>Salário (R$)</label><input type="number" step="0.01" id="vend-salario" required placeholder="1800.00"></div>
-                    <div class="form-group"><label>Telefone</label><input type="text" id="vend-telefone" value="(99) 99999-9999"></div>
+                <form id="form-cad-vendedor" onsubmit="realizarCadastroVendedor(event)" novalidate>
+                    <div class="form-group"><label>CPF (Chave Primária / Pessoa)</label><input type="text" id="vend-cpf" placeholder="000.000.000-00"></div>
+                    <div class="form-group"><label>Nome Completo</label><input type="text" id="vend-nome" placeholder="Nome do funcionário"></div>
+                    <div class="form-group"><label>Matrícula</label><input type="text" id="vend-matricula" placeholder="Ex: VEND202602"></div>
+                    <div class="form-group"><label>E-mail</label><input type="text" id="vend-email" placeholder="vendedor@livraria.com"></div>
+                    <div class="form-group"><label>Data de Entrada</label><input type="date" id="vend-data"></div>
+                    <div class="form-group"><label>Salário (R$)</label><input type="number" step="0.01" id="vend-salario" placeholder="1800.00"></div>
+                    <div class="form-group"><label>Telefone</label><input type="text" id="vend-telefone" value="(81) 99999-9999"></div>
                     <button type="submit" class="btn-primario btn-espacamento-superior">Registrar Funcionário</button>
                 </form>
+            </div>
+
+            <div class="card-painel card-catalogo">
+                <h3 class="admin-card-titulo">Equipa de Vendedores</h3>
+                <p class="admin-sub-texto" style="margin-bottom: 0.8rem;">Altere salário, promova a Administrador ou processe demissão.</p>
+                <div class="scroll-area" id="lista-vendedores-admin">
+                    <!-- Lista carregada via JS -->
+                </div>
             </div>
         </div>
 
@@ -315,10 +371,10 @@
     <div class="login-box">
         <h3 class="modal-titulo-destaque">Portal do Vendedor</h3>
         <p class="modal-subtitulo">Insira a sua matrícula ou CPF para iniciar o atendimento.</p>
-        <form id="form-login-vendedor" onsubmit="realizarLoginVendedor(event)">
+        <form id="form-login-vendedor" onsubmit="realizarLoginVendedor(event)" novalidate>
             <div class="form-group">
                 <label for="vendedor-doc">CPF ou Matrícula</label>
-                <input type="text" id="vendedor-doc" required placeholder="Ex: VEND001 ou CPF">
+                <input type="text" id="vendedor-doc" placeholder="Ex: VEND202401 ou CPF">
             </div>
             <button type="submit" class="btn-primario">Entrar como Vendedor</button>
             <button type="button" class="btn-cancelar" onclick="voltarParaLoja(event)">Voltar à Loja</button>
@@ -329,14 +385,14 @@
 <div id="login-screen" class="login-wrapper oculto">
     <div class="login-box">
         <h3 class="modal-titulo-destaque">Painel Administrativo</h3>
-        <form id="form-login" onsubmit="realizarLogin(event)">
+        <form id="form-login" onsubmit="realizarLogin(event)" novalidate>
             <div class="form-group">
                 <label for="email">E-mail</label>
-                <input type="email" id="email" required placeholder="nome@livraria.com">
+                <input type="text" id="email" placeholder="nome@livraria.com">
             </div>
             <div class="form-group">
                 <label for="senha">Palavra-passe</label>
-                <input type="password" id="senha" required placeholder="••••••••">
+                <input type="password" id="senha" placeholder="••••••••">
             </div>
             <button type="submit" class="btn-primario">Entrar no Sistema</button>
             <button type="button" class="btn-cancelar" onclick="voltarParaLoja(event)">Voltar à Loja</button>
@@ -395,29 +451,29 @@
 <div id="modal-cadastro-cliente" class="modal-overlay oculto">
     <div class="modal-box modal-cadastro-box" style="text-align: left;">
         <h3 style="text-align: center;">Criar Conta de Cliente</h3>
-        <form id="form-cad-cliente" onsubmit="realizarCadastroCliente(event)">
-            <div class="form-group"><label>Nome Completo *</label><input type="text" id="cad-nome" required></div>
+        <form id="form-cad-cliente" onsubmit="realizarCadastroCliente(event)" novalidate>
+            <div class="form-group"><label>Nome Completo *</label><input type="text" id="cad-nome"></div>
             <div class="checkout-grid-rua-numero">
-                <div class="form-group"><label>CPF *</label><input type="text" id="cad-cpf" required placeholder="000.000.000-00"></div>
-                <div class="form-group"><label>Sexo</label><select id="cad-sexo"><option value="M">Masculino</option><option value="F">Feminino</option><option value="Outro">Outro</option></select></div>
+                <div class="form-group"><label>CPF *</label><input type="text" id="cad-cpf" placeholder="000.000.000-00"></div>
+                <div class="form-group"><label>Sexo</label><select id="cad-sexo"><option value="Masculino">Masculino</option><option value="Feminino">Feminino</option><option value="Outro">Outro</option></select></div>
             </div>
             <div class="checkout-grid-rua-numero">
-                <div class="form-group"><label>E-mail *</label><input type="email" id="cad-email" required></div>
-                <div class="form-group"><label>Telefone *</label><input type="text" id="cad-telefone" required placeholder="(81) 99999-9999"></div>
+                <div class="form-group"><label>E-mail *</label><input type="text" id="cad-email"></div>
+                <div class="form-group"><label>Telefone *</label><input type="text" id="cad-telefone" placeholder="(81) 99999-9999"></div>
             </div>
-            <div class="form-group"><label>Palavra-passe *</label><input type="password" id="cad-senha" required placeholder="Crie uma senha"></div>
+            <div class="form-group"><label>Palavra-passe *</label><input type="password" id="cad-senha" placeholder="Crie uma senha"></div>
 
             <div class="checkout-grid-rua-numero">
-                <div class="form-group"><label>Rua / Logradouro *</label><input type="text" id="cad-rua" required></div>
-                <div class="form-group"><label>Número *</label><input type="text" id="cad-numero" required></div>
+                <div class="form-group"><label>Rua / Logradouro *</label><input type="text" id="cad-rua"></div>
+                <div class="form-group"><label>Número *</label><input type="text" id="cad-numero"></div>
             </div>
             <div class="checkout-grid-bairro-cidade-uf">
-                <div class="form-group"><label>Bairro *</label><input type="text" id="cad-bairro" required></div>
-                <div class="form-group"><label>Cidade *</label><input type="text" id="cad-cidade" required></div>
-                <div class="form-group"><label>UF *</label><input type="text" id="cad-uf" value="PE" maxlength="2" required></div>
+                <div class="form-group"><label>Bairro *</label><input type="text" id="cad-bairro"></div>
+                <div class="form-group"><label>Cidade *</label><input type="text" id="cad-cidade"></div>
+                <div class="form-group"><label>UF *</label><input type="text" id="cad-uf" value="PE" maxlength="2"></div>
             </div>
             <div class="checkout-grid-rua-numero">
-                <div class="form-group"><label>CEP *</label><input type="text" id="cad-cep" value="55150-000" maxlength="9" required></div>
+                <div class="form-group"><label>CEP *</label><input type="text" id="cad-cep" value="55150-000" maxlength="9"></div>
                 <div class="form-group"><label>CPF de quem indicou (Opcional)</label><input type="text" id="cad-cpf-indicador" placeholder="000.000.000-00"></div>
             </div>
 
@@ -442,8 +498,8 @@
             <p style="font-size: 0.78rem; color: #666; margin: 0 0 0.6rem 0;">
                 Conhece alguém que já tem conta na Tríade de Papel? Informe o CPF do cliente para registrar a sua indicação:
             </p>
-            <form id="form-indicar-cliente" onsubmit="registrarIndicacaoCliente(event)" style="display: flex; gap: 0.5rem;">
-                <input type="text" id="input-cpf-indicado" placeholder="CPF do amigo (000.000.000-00)" required
+            <form id="form-indicar-cliente" onsubmit="registrarIndicacaoCliente(event)" style="display: flex; gap: 0.5rem;" novalidate>
+                <input type="text" id="input-cpf-indicado" placeholder="CPF do amigo (000.000.000-00)"
                        style="flex: 1; padding: 0.45rem; border: 1px solid var(--cor-borda); border-radius: 6px; font-size: 0.8rem;">
                 <button type="submit" class="btn-primario" style="width: auto; padding: 0.45rem 0.9rem;">Indicar</button>
             </form>
@@ -469,6 +525,7 @@
         <button class="btn-primario" onclick="fecharFatura()">Fechar e Voltar à Loja</button>
     </div>
 </div>
+
 <!-- ========================================== -->
 <!-- MODAL DE CHECKOUT DETALHADO (ETAPA 2)      -->
 <!-- ========================================== -->
@@ -479,7 +536,7 @@
             <button type="button" class="btn-fechar-checkout" onclick="fecharCheckoutDetalhado()">✕</button>
         </div>
 
-        <form id="form-checkout-final" onsubmit="confirmarCompraFinal(event)">
+        <form id="form-checkout-final" onsubmit="confirmarCompraFinal(event)" novalidate>
             <div id="bloco-info-vendedor" class="form-group checkout-vendedor-box oculto">
                 <label class="checkout-vendedor-label">Vendedor Responsável:</label>
                 <span id="checkout-vendedor-exibicao" class="checkout-vendedor-texto"></span>
@@ -487,45 +544,45 @@
 
             <div class="form-group">
                 <label for="checkout-final-cpf">CPF do Cliente *</label>
-                <input type="text" id="checkout-final-cpf" required placeholder="000.000.000-00">
+                <input type="text" id="checkout-final-cpf" placeholder="000.000.000-00">
             </div>
 
             <div class="form-group">
                 <label for="checkout-final-nome">Nome Completo do Cliente *</label>
-                <input type="text" id="checkout-final-nome" required placeholder="Digite o nome completo">
+                <input type="text" id="checkout-final-nome" placeholder="Digite o nome completo">
             </div>
 
             <div class="checkout-grid-rua-numero">
                 <div class="form-group">
                     <label for="checkout-final-rua">Rua / Logradouro *</label>
-                    <input type="text" id="checkout-final-rua" required placeholder="Ex: Rua das Flores">
+                    <input type="text" id="checkout-final-rua" placeholder="Ex: Rua das Flores">
                 </div>
                 <div class="form-group">
                     <label for="checkout-final-numero">Número *</label>
-                    <input type="text" id="checkout-final-numero" required placeholder="Ex: 123">
+                    <input type="text" id="checkout-final-numero" placeholder="Ex: 123">
                 </div>
             </div>
 
             <div class="checkout-grid-bairro-cidade-uf">
                 <div class="form-group">
                     <label for="checkout-final-bairro">Bairro *</label>
-                    <input type="text" id="checkout-final-bairro" required placeholder="Ex: Centro">
+                    <input type="text" id="checkout-final-bairro" placeholder="Ex: Centro">
                 </div>
 
                 <div class="form-group">
                     <label for="checkout-final-cidade">Cidade *</label>
-                    <input type="text" id="checkout-final-cidade" required placeholder="Ex: Belo Jardim">
+                    <input type="text" id="checkout-final-cidade" placeholder="Ex: Belo Jardim">
                 </div>
 
                 <div class="form-group">
                     <label for="checkout-final-uf">UF *</label>
-                    <input type="text" id="checkout-final-uf" class="input-uf-maiusculo" required maxlength="2" value="PE" placeholder="PE">
+                    <input type="text" id="checkout-final-uf" class="input-uf-maiusculo" maxlength="2" value="PE" placeholder="PE">
                 </div>
             </div>
 
             <div class="form-group">
                 <label for="checkout-final-cep">CEP *</label>
-                <input type="text" id="checkout-final-cep" required maxlength="9" value="55150-000" placeholder="55150-000">
+                <input type="text" id="checkout-final-cep" maxlength="9" value="55150-000" placeholder="55150-000">
             </div>
 
             <div class="checkout-total-resumo">

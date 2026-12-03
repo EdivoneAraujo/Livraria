@@ -1,16 +1,18 @@
 package com.livraria.Service;
 
 import com.livraria.DTO.PedidoVendaDTO;
+import com.livraria.Exception.RegraNegocioException;
 import com.livraria.Model.*;
 import com.livraria.Repository.*;
+import com.livraria.Util.ValidadorDominio;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class VendaService {
@@ -28,128 +30,112 @@ public class VendaService {
 
     @Transactional
     public Pedido registrarVendaLote(PedidoVendaDTO dto) {
-
-        if (dto.getItens() == null || dto.getItens().isEmpty()) {
-            throw new IllegalArgumentException("O carrinho está vazio.");
+        if (dto == null || dto.getItens() == null || dto.getItens().isEmpty()) {
+            throw new RegraNegocioException("Validação Java: O carrinho está vazio.");
         }
 
-        // 1. Valida estoque de TODOS os itens antes de modificar qualquer dado
-        for (var itemDto : dto.getItens()) {
-            Livro livro = livroRepository.findById(itemDto.getLivroId())
-                    .orElseThrow(() -> new IllegalArgumentException("Livro não encontrado (ID: " + itemDto.getLivroId() + ")."));
-            if (livro.getQuantidadeEstoque() < itemDto.getQuantidade()) {
-                throw new IllegalArgumentException("Estoque insuficiente para o livro: " + livro.getTitulo());
+        // 1. Valida identificação e endereço do cliente em Java
+        String cpfFinal = ValidadorDominio.validarELimparCpf(dto.getCpfCliente());
+        ValidadorDominio.validarTextoObrigatorio(dto.getNomeCliente(), "Nome Completo do Cliente");
+        ValidadorDominio.validarTextoObrigatorio(dto.getRuaCliente(), "Rua / Logradouro");
+        ValidadorDominio.validarTextoObrigatorio(dto.getNumeroCliente(), "Número");
+        ValidadorDominio.validarTextoObrigatorio(dto.getBairroCliente(), "Bairro");
+        ValidadorDominio.validarTextoObrigatorio(dto.getCidadeCliente(), "Cidade");
+        ValidadorDominio.validarTextoObrigatorio(dto.getUfCliente(), "UF");
+        ValidadorDominio.validarTextoObrigatorio(dto.getCepCliente(), "CEP");
+
+        String ufFinal = dto.getUfCliente().trim().toUpperCase();
+        if (ufFinal.length() != 2) {
+            throw new RegraNegocioException("Validação Java: A UF deve conter exatamente 2 letras.");
+        }
+
+        // 2. Valida forma de pagamento e cartão em Java
+        FormaPagamento formaPag = FormaPagamento.CARTAO;
+        if (dto.getFormaPagamento() != null && dto.getFormaPagamento().trim().equalsIgnoreCase("PIX")) {
+            formaPag = FormaPagamento.PIX;
+        } else {
+            ValidadorDominio.validarTextoObrigatorio(dto.getNumeroCartao(), "Número do Cartão");
+            String cartaoLimpo = dto.getNumeroCartao().replaceAll("\\D", "");
+            if (cartaoLimpo.length() < 12) {
+                throw new RegraNegocioException("Validação Java: O número do cartão deve conter pelo menos 12 dígitos.");
             }
         }
 
-        // 2. Busca ou cria o Cliente respeitando todas as colunas obrigatórias de Pessoa e Cliente
-        String cpfLimpo = (dto.getCpfCliente() != null)
-                ? dto.getCpfCliente().replaceAll("\\D", "")
-                : "00000000000";
-        if (cpfLimpo.isEmpty()) cpfLimpo = "00000000000";
+        // 3. Valida estoque e quantidades de TODOS os itens antes de persistir
+        for (var itemDto : dto.getItens()) {
+            if (itemDto.getLivroId() == null) {
+                throw new RegraNegocioException("Validação Java: ID do livro não informado no carrinho.");
+            }
+            ValidadorDominio.validarQuantidadePositiva(itemDto.getQuantidade(), "Quantidade do item");
 
-        final String cpfFinal = cpfLimpo;
-        String ufFinal = (dto.getUfCliente() != null && !dto.getUfCliente().isBlank())
-                ? dto.getUfCliente().trim().toUpperCase() : "PE";
+            Livro livro = livroRepository.findById(itemDto.getLivroId())
+                    .orElseThrow(() -> new RegraNegocioException("Validação Java: Livro não encontrado (ID: " + itemDto.getLivroId() + ")."));
 
+            if (livro.getQuantidadeEstoque() == null || livro.getQuantidadeEstoque() < itemDto.getQuantidade()) {
+                throw new RegraNegocioException(
+                        "Validação Java: Estoque insuficiente para o livro '" + livro.getTitulo() + "' (Disponível: " + livro.getQuantidadeEstoque() + ")."
+                );
+            }
+        }
+
+        // 4. Busca ou cria o Cliente respeitando todas as colunas obrigatórias
         Cliente cliente = clienteRepository.findByCpf(cpfFinal)
                 .orElseGet(() -> {
                     Cliente novo = new Cliente();
                     novo.setCpf(cpfFinal);
-                    novo.setNome((dto.getNomeCliente() != null && !dto.getNomeCliente().isBlank())
-                            ? dto.getNomeCliente().trim() : "Cliente Balcão");
+                    novo.setNome(dto.getNomeCliente().trim());
                     novo.setEmail(cpfFinal + "@cliente.livraria.com");
                     novo.setSenha("123456");
                     novo.setSexo("Outro");
-                    novo.setRua((dto.getRuaCliente() != null && !dto.getRuaCliente().isBlank())
-                            ? dto.getRuaCliente().trim() : "Não informado");
-                    novo.setNumero((dto.getNumeroCliente() != null && !dto.getNumeroCliente().isBlank())
-                            ? dto.getNumeroCliente().trim() : "S/N");
-                    novo.setBairro((dto.getBairroCliente() != null && !dto.getBairroCliente().isBlank())
-                            ? dto.getBairroCliente().trim() : "Centro");
-                    novo.setCidade((dto.getCidadeCliente() != null && !dto.getCidadeCliente().isBlank())
-                            ? dto.getCidadeCliente().trim() : "Belo Jardim");
+                    novo.setRua(dto.getRuaCliente().trim());
+                    novo.setNumero(dto.getNumeroCliente().trim());
+                    novo.setBairro(dto.getBairroCliente().trim());
+                    novo.setCidade(dto.getCidadeCliente().trim());
                     novo.setUf(ufFinal);
-                    novo.setCep((dto.getCepCliente() != null && !dto.getCepCliente().isBlank())
-                            ? dto.getCepCliente().trim() : "55150-000");
+                    novo.setCep(dto.getCepCliente().trim());
                     return clienteRepository.save(novo);
                 });
 
-        boolean clienteAtualizado = false;
-        if (dto.getNomeCliente() != null && !dto.getNomeCliente().isBlank()) {
-            cliente.setNome(dto.getNomeCliente().trim());
-            clienteAtualizado = true;
-        }
-        if (dto.getUfCliente() != null && !dto.getUfCliente().isBlank()) {
-            cliente.setUf(ufFinal);
-            clienteAtualizado = true;
-        }
-        if (dto.getRuaCliente() != null && !dto.getRuaCliente().isBlank()) {
-            cliente.setRua(dto.getRuaCliente().trim());
-            clienteAtualizado = true;
-        }
-        if (dto.getNumeroCliente() != null && !dto.getNumeroCliente().isBlank()) {
-            cliente.setNumero(dto.getNumeroCliente().trim());
-            clienteAtualizado = true;
-        }
-        if (dto.getBairroCliente() != null && !dto.getBairroCliente().isBlank()) {
-            cliente.setBairro(dto.getBairroCliente().trim());
-            clienteAtualizado = true;
-        }
-        if (dto.getCidadeCliente() != null && !dto.getCidadeCliente().isBlank()) {
-            cliente.setCidade(dto.getCidadeCliente().trim());
-            clienteAtualizado = true;
-        }
-        if (dto.getCepCliente() != null && !dto.getCepCliente().isBlank()) {
-            cliente.setCep(dto.getCepCliente().trim());
-            clienteAtualizado = true;
-        }
-        if (clienteAtualizado) {
-            cliente = clienteRepository.save(cliente);
-        }
+        cliente.setNome(dto.getNomeCliente().trim());
+        cliente.setRua(dto.getRuaCliente().trim());
+        cliente.setNumero(dto.getNumeroCliente().trim());
+        cliente.setBairro(dto.getBairroCliente().trim());
+        cliente.setCidade(dto.getCidadeCliente().trim());
+        cliente.setUf(ufFinal);
+        cliente.setCep(dto.getCepCliente().trim());
+        cliente = clienteRepository.save(cliente);
 
         Pedido novoPedido = new Pedido();
         novoPedido.setCliente(cliente);
         novoPedido.setDataVenda(LocalDateTime.now());
+        novoPedido.setFormaPagamento(formaPag);
 
-        // 3. Associação opcional do Vendedor (por CPF ou Matrícula)
+        // 5. Associação opcional do Vendedor (valida se está ativo no sistema)
         if (dto.getVendedorIdentificador() != null && !dto.getVendedorIdentificador().isBlank()) {
             String docVendedor = dto.getVendedorIdentificador().trim();
             String docLimpo = docVendedor.replaceAll("\\D", "");
 
-            Vendedor vendedor = vendedorRepository.findByCpfOuMatricula(docLimpo.isEmpty() ? docVendedor : docLimpo)
-                    .orElseGet(() -> {
-                        Vendedor novoVendedor = new Vendedor();
-                        String cpfNovo = docLimpo.isEmpty() ? "99999999999" : docLimpo;
-                        novoVendedor.setCpf(cpfNovo);
-                        novoVendedor.setMatricula(docVendedor);
-                        novoVendedor.setNome("Vendedor " + docVendedor);
-                        novoVendedor.setEmail(cpfNovo + "@vendedor.livraria.com");
-                        novoVendedor.setSenha("123456");
-                        novoVendedor.setSalario(1500.00);
-                        novoVendedor.setDataEntrada(LocalDate.now());
-                        return vendedorRepository.save(novoVendedor);
-                    });
+            Vendedor vendedor = vendedorRepository.findByCpfOuMatricula(docVendedor)
+                    .or(() -> docLimpo.isEmpty() ? Optional.empty() : vendedorRepository.findByCpfOuMatricula(docLimpo))
+                    .orElseThrow(() -> new RegraNegocioException("Validação Java: Vendedor não encontrado (" + docVendedor + ")."));
+
+            if (Boolean.FALSE.equals(vendedor.getAtivo())) {
+                throw new RegraNegocioException("Validação Java: Este vendedor encontra-se desligado e não pode registrar vendas.");
+            }
+
             novoPedido.setVendedor(vendedor);
         }
 
-        // 4. Forma de pagamento
-        FormaPagamento formaPag = FormaPagamento.CARTAO;
-        if (dto.getFormaPagamento() != null && dto.getFormaPagamento().trim().equalsIgnoreCase("PIX")) {
-            formaPag = FormaPagamento.PIX;
-        }
-        novoPedido.setFormaPagamento(formaPag);
-
-        // Salva o pedido primeiro para gerar id_pedido (necessário para a chave composta de ItemPedido)
+        // Salva o pedido primeiro para gerar id_pedido
         Pedido pedidoSalvo = pedidoRepository.save(novoPedido);
 
-        // 5. Baixa no estoque e montagem dos itens com numero_item sequencial (1, 2, 3...)
+        // 6. Baixa encapsulada no estoque (Livro.baixarEstoque) e montagem dos itens
         List<ItemPedido> listaItensPedido = new ArrayList<>();
         int numeroItem = 1;
 
         for (var itemDto : dto.getItens()) {
             Livro livro = livroRepository.findById(itemDto.getLivroId()).orElseThrow();
-            livro.setQuantidadeEstoque(livro.getQuantidadeEstoque() - itemDto.getQuantidade());
+            livro.baixarEstoque(itemDto.getQuantidade());
             livroRepository.save(livro);
 
             ItemPedido itemPedido = new ItemPedido();
@@ -165,7 +151,7 @@ public class VendaService {
         pedidoSalvo.setItens(listaItensPedido);
         pedidoSalvo = pedidoRepository.save(pedidoSalvo);
 
-        // 6. Gera a Fatura vinculada ao pedido
+        // 7. Gera a Fatura vinculada ao pedido
         Fatura fatura = new Fatura();
         fatura.setPedido(pedidoSalvo);
         faturaRepository.save(fatura);
@@ -174,6 +160,6 @@ public class VendaService {
     }
 
     public List<Pedido> listarTodas() {
-        return pedidoRepository.findAll();
+        return pedidoRepository.findAllComRelacionamentos();
     }
 }

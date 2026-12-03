@@ -9,7 +9,7 @@
 :root {
     --cor-primaria: #2c2825;   /* Café */
     --cor-destaque: #8c6239;   /* Marrom caramelo */
-    --cor-fundo: #fdfbf7;  /* Bege claro */
+    --cor-fundo: #fdfbf7;      /* Bege claro */
     --cor-borda: #e5ded0;
     --sombra-suave: 0 0.2rem 0.8rem rgba(0,0,0,0.06);
 }
@@ -199,13 +199,13 @@ nav.menu-principal a:hover {
 }
 
 /* ========================================== */
-/* 5. HERO BANNER (MÁXIMO 30% DA TELA)        */
+/* 5. HERO BANNER                             */
 /* ========================================== */
 .hero-banner {
     position: relative;
-    height: 50vh;                 /* Altura controlada rigorosamente */
+    height: 50vh;
     min-height: 200px;
-    max-height: 50vh;             /* Nunca ultrapassa 30% da tela */
+    max-height: 50vh;
     background: linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.55)), url('img/capa.png') center/cover no-repeat;
     display: flex;
     flex-direction: column;
@@ -329,36 +329,8 @@ body.cart-open .hero-banner {
 }
 
 /* ========================================== */
-/* 7. VITRINE DE LIVROS (PROPORCIONAL)        */
+/* 7. VITRINE DE LIVROS                       */
 /* ========================================== */
-.main-vitrine {
-    width: 96% !important;
-    max-width: 96% !important;
-    margin: 1.5% auto;
-    padding: 0.5%;
-    box-sizing: border-box;
-}
-
-.vitrine-titulo {
-    text-align: center;
-    margin-bottom: 1.8rem;
-}
-
-.vitrine-titulo h2 {
-    color: #8C6239;
-    font-size: 1.5rem;
-    margin-bottom: 0.2rem;
-}
-
-.vitrine-titulo p {
-    color: #666;
-    font-size: 0.85rem;
-}
-
-/* ========================================== */
-/* VITRINE DE LIVROS (COMPACTA E ALINHADA)    */
-/* ========================================== */
-
 .main-vitrine {
     width: 96% !important;
     max-width: 96% !important;
@@ -396,14 +368,11 @@ body.cart-open .vitrine-grid {
     grid-template-columns: repeat(5, 1fr) !important;
 }
 
-/* ========================================== */
-/* CARTÃO DO LIVRO COMPACTO E SEM ESPAÇOS VAZIOS */
-/* ========================================== */
 .livro-card {
     background: #fff;
     border: 0.1rem solid var(--cor-borda);
     border-radius: 6px;
-    padding: 0.5rem;               /* Padding interno reduzido para aproximar os elementos */
+    padding: 0.5rem;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -421,7 +390,7 @@ body.cart-open .vitrine-grid {
     display: flex;
     justify-content: center;
     align-items: center;
-    margin-bottom: 0.35rem;        /* Espaço reduzido abaixo da capa */
+    margin-bottom: 0.35rem;
     background-color: #f4f0ea;
     border-radius: 4px;
     overflow: hidden;
@@ -452,7 +421,7 @@ body.cart-open .vitrine-grid {
     font-size: 0.82rem;
     font-weight: 600;
     color: var(--cor-primaria);
-    margin: 0 0 0.1rem 0;          /* Margem mínima */
+    margin: 0 0 0.1rem 0;
     line-height: 1.15;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -463,7 +432,7 @@ body.cart-open .vitrine-grid {
 .livro-autor {
     font-size: 0.6rem;
     color: #666;
-    margin: 0 0 0.1rem 0;          /* Margem mínima */
+    margin: 0 0 0.1rem 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -473,7 +442,7 @@ body.cart-open .vitrine-grid {
 .livro-tematica-tag {
     font-size: 0.58rem;
     color: #8c6239;
-    margin: 0 0 0.15rem 0;         /* Margem mínima */
+    margin: 0 0 0.15rem 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -484,7 +453,7 @@ body.cart-open .vitrine-grid {
     font-size: 0.78rem;
     font-weight: 600;
     color: var(--cor-destaque);
-    margin: 0.1rem 0 0.3rem 0;     /* Espaçamento compacto antes do botão */
+    margin: 0.1rem 0 0.3rem 0;
 }
 
 .livro-card .btn-primario {
@@ -555,7 +524,7 @@ body.cart-open .carrinho-drawer {
     flex: 1;
     padding: 3% 4%;
     overflow-y: auto;
-    max-height: 45vh; /* Scroll interno para muitos itens */
+    max-height: 45vh;
 }
 
 .carrinho-corpo button {
@@ -693,9 +662,7 @@ body.cart-open .carrinho-drawer {
     text-align: center;
 }
 
-/* ========================================== */
-/* MODAL SOBRE NÓS & EQUIPA                   */
-/* ========================================== */
+/* MODAL SOBRE NÓS & EQUIPA */
 .sobre-modal-box {
     max-width: 44rem !important;
 }
@@ -724,7 +691,7 @@ body.cart-open .carrinho-drawer {
 .equipe-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 1.2rem;                  /* Aumenta o gap/espaçamento entre os cartões */
+    gap: 1.2rem;
     margin-top: 1.5rem;
     width: 100%;
 }
@@ -775,23 +742,48 @@ body.cart-open .carrinho-drawer {
     text-decoration: underline;
 }
 
-.form-group { margin-bottom: 2%; text-align: left; }
-.form-group label { display: block; font-size: 0.75rem; margin-bottom: 0.2rem; font-weight: 600; }
-.form-group input, .form-group select { width: 100%; padding: 0.45rem; border: 0.1rem solid #ccc; border-radius: 0.4rem; font-size: 0.75rem; box-sizing: border-box; }
-
 .btn-primario { width: 100%; padding: 0.5rem; background: var(--cor-destaque); color: #fff; border: none; border-radius: 0.4rem; font-weight: bold; cursor: pointer; font-size: 0.8rem; }
+.btn-primario:hover { background: #734e2c; }
 .btn-secundario { width: 100%; padding: 0.5rem; background: var(--cor-primaria); color: #fff; border: none; border-radius: 0.4rem; font-weight: bold; cursor: pointer; font-size: 0.8rem; }
+.btn-secundario:hover { opacity: 0.9; }
 .btn-cancelar { width: 100%; padding: 0.35rem; background: transparent; color: #666; border: none; cursor: pointer; font-size: 0.75rem; }
+
+/* Botões compactos de ação administrativa (Editar, Comprar/Repor, Excluir, Promover, Demitir) */
+.acoes-card-admin {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin-top: 0.45rem;
+}
+
+.btn-mini-acao {
+    width: auto !important;
+    padding: 0.28rem 0.6rem !important;
+    font-size: 0.72rem !important;
+    border-radius: 4px !important;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    color: #fff;
+}
+
+.btn-mini-comprar { background-color: #3d7a47; }
+.btn-mini-comprar:hover { background-color: #2f6137; }
+.btn-mini-editar { background-color: var(--cor-destaque); }
+.btn-mini-editar:hover { background-color: #734e2c; }
+.btn-mini-promover { background-color: var(--cor-primaria); }
+.btn-mini-promover:hover { opacity: 0.9; }
+.btn-mini-excluir { background-color: #d9534f; }
+.btn-mini-excluir:hover { background-color: #b52b27; }
 
 .acoes-perfil-coluna {
     display: flex;
     flex-direction: column;
-    gap: 0.8rem; /* Aumenta o espaçamento entre os botões (ajuste para 1rem se preferir maior) */
+    gap: 0.8rem;
 }
 
-/* Garante espaçamento uniforme em cada botão da coluna */
 .acoes-perfil-coluna button {
-    margin-bottom: 0 !important; /* Evita conflitos com margens antigas */
+    margin-bottom: 0 !important;
 }
 
 /* ========================================== */
@@ -813,7 +805,6 @@ body.cart-open .carrinho-drawer {
     margin-top: 1.5rem;
 }
 
-/* Aba de Livros: 2 colunas (Formulário à esquerda, Catálogo à direita) */
 .admin-flex-livros {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -827,7 +818,6 @@ body.cart-open .carrinho-drawer {
     }
 }
 
-/* Cartões do Painel */
 .card-painel {
     background: #ffffff;
     border: 0.1rem solid var(--cor-borda);
@@ -911,7 +901,7 @@ body.cart-open .carrinho-drawer {
 
 .metric-card h4 {
     font-family: 'Playfair Display', serif;
-    font-size: 1.5rem;
+    font-size: 1.25rem;
     color: var(--cor-primaria);
     margin: 0;
 }
@@ -963,7 +953,7 @@ body.cart-open .carrinho-drawer {
 
 /* Área de Rolagem do Catálogo Admin */
 .scroll-area {
-    max-height: 420px;
+    max-height: 460px;
     overflow-y: auto;
     padding-right: 0.5rem;
 }
@@ -1002,7 +992,7 @@ body.cart-open .carrinho-drawer {
     color: #5cb85c;
 }
 
-/* Espaçamentos e Botões específicos das Abas Admin */
+/* Formulários Admin */
 .form-group {
     margin-bottom: 1rem;
     text-align: left;
@@ -1141,6 +1131,17 @@ body.cart-open .carrinho-drawer {
     text-transform: uppercase;
 }
 
+.lista-botoes-tematica {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    width: 100%;
+}
+
+.btn-espaco-inferior {
+    margin: 0;
+}
+
 @media (max-width: 600px) {
     .checkout-grid-rua-numero,
     .checkout-grid-bairro-cidade-uf {
@@ -1160,13 +1161,6 @@ body.cart-open .carrinho-drawer {
     .vitrine-grid { grid-template-columns: repeat(4, 1fr); }
 }
 
-/* Responsivo para telemóveis */
-@media (max-width: 768px) {
-    .equipe-grid {
-        grid-template-columns: 1fr;
-        gap: 0.8rem;
-    }
-}
 @media (max-width: 768px) {
     body.cart-open {
         margin-right: 0 !important;
@@ -1182,11 +1176,10 @@ body.cart-open .carrinho-drawer {
     }
 
     .equipe-grid {
-            grid-template-columns: 1fr;
-            gap: 0.8rem;
-        }
+        grid-template-columns: 1fr;
+        gap: 0.8rem;
+    }
 
-    /* CARRINHO COMPACTO NO RODAPÉ (BOTTOM SHEET REDUZIDO - MÁX 38% DA TELA) */
     .carrinho-drawer {
         width: 100% !important;
         max-width: 100% !important;
@@ -1195,7 +1188,7 @@ body.cart-open .carrinho-drawer {
         top: auto !important;
         bottom: -100% !important;
         height: auto !important;
-        max-height: 38vh !important;              /* Compacto, nunca ocupa a tela toda */
+        max-height: 38vh !important;
         border-top-left-radius: 14px;
         border-top-right-radius: 14px;
         box-shadow: 0 -0.4rem 1.2rem rgba(0,0,0,0.18);
@@ -1210,7 +1203,7 @@ body.cart-open .carrinho-drawer {
 
     .carrinho-corpo {
         max-height: calc(38vh - 110px) !important;
-        overflow-y: auto !important;             /* Rola apenas internamente para não esconder botões */
+        overflow-y: auto !important;
     }
 
     header.site-header {
@@ -1221,21 +1214,20 @@ body.cart-open .carrinho-drawer {
     .input-busca-topo-container { display: none; }
 
     .hero-banner {
-        height: 25vh !important;                 /* Banner ainda mais enxuto no mobile */
+        height: 25vh !important;
         min-height: 140px;
         max-height: 28vh !important;
     }
     .hero-banner h1 { font-size: 1.8rem; }
-    .hero-banner p { display: none; }            /* Oculta subtítulo no mobile para poupar espaço */
+    .hero-banner p { display: none; }
 
     .seccao-pilares { flex-direction: column; text-align: center; gap: 0.6rem; }
     .pilares-badges { justify-content: center; width: 100%; }
 }
 
-/* MENOR TELA / ECRÃS REDUZIDOS: 3 COLUNAS PROPORCIONAIS */
 @media (max-width: 480px) {
     .vitrine-grid {
-        grid-template-columns: repeat(4, 1fr) !important; /* Exatamente 3 colunas conforme solicitado */
+        grid-template-columns: repeat(4, 1fr) !important;
         gap: 0.4rem;
     }
 
