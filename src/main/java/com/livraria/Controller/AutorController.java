@@ -2,6 +2,7 @@ package com.livraria.Controller;
 
 import com.livraria.Model.Autor;
 import com.livraria.Repository.AutorRepository;
+import com.livraria.Util.ValidadorDominio;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -23,9 +24,8 @@ public class AutorController {
 
     @PostMapping
     public ResponseEntity<?> cadastrarAutor(@RequestBody Autor novoAutor) {
-        if (novoAutor.getNome() == null || novoAutor.getNome().isBlank()) {
-            return ResponseEntity.badRequest().body("O nome do autor é obrigatório.");
-        }
+        ValidadorDominio.validarNomeProprio(novoAutor.getNome(), "Nome do Autor");
+        novoAutor.setNome(novoAutor.getNome().trim());
         Autor salvo = autorRepository.save(novoAutor);
         return ResponseEntity.ok(salvo);
     }

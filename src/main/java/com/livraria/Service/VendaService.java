@@ -36,17 +36,25 @@ public class VendaService {
 
         // 1. Valida identificação e endereço do cliente em Java
         String cpfFinal = ValidadorDominio.validarELimparCpf(dto.getCpfCliente());
-        ValidadorDominio.validarTextoObrigatorio(dto.getNomeCliente(), "Nome Completo do Cliente");
-        ValidadorDominio.validarTextoObrigatorio(dto.getRuaCliente(), "Rua / Logradouro");
-        ValidadorDominio.validarTextoObrigatorio(dto.getNumeroCliente(), "Número");
-        ValidadorDominio.validarTextoObrigatorio(dto.getBairroCliente(), "Bairro");
-        ValidadorDominio.validarTextoObrigatorio(dto.getCidadeCliente(), "Cidade");
-        ValidadorDominio.validarTextoObrigatorio(dto.getUfCliente(), "UF");
-        ValidadorDominio.validarTextoObrigatorio(dto.getCepCliente(), "CEP");
+        ValidadorDominio.validarNomeProprio(dto.getNomeCliente(), "Nome Completo do Cliente");
+        ValidadorDominio.validarTextoObrigatorio(dto.getRuaCliente(), "Rua / Logradouro", 120);
+        ValidadorDominio.validarNumeroEndereco(dto.getNumeroCliente());
+        ValidadorDominio.validarTextoObrigatorio(dto.getBairroCliente(), "Bairro", 100);
+        ValidadorDominio.validarTextoObrigatorio(dto.getCidadeCliente(), "Cidade", 100);
+        ValidadorDominio.validarTextoObrigatorio(dto.getUfCliente(), "UF", 2);
+        ValidadorDominio.validarTextoObrigatorio(dto.getCepCliente(), "CEP", 10);
 
         String ufFinal = dto.getUfCliente().trim().toUpperCase();
-        if (ufFinal.length() != 2) {
-            throw new RegraNegocioException("Validação Java: A UF deve conter exatamente 2 letras.");
+        if (!ufFinal.matches("^[A-Z]{2}$")) {
+            throw new RegraNegocioException("Validação Java: A UF deve conter exatamente 2 letras (ex.: PE).");
+        }
+
+        if (dto.getCepCliente().matches(".*[a-zA-Z].*")) {
+            throw new RegraNegocioException("Validação Java: O CEP não pode conter letras.");
+        }
+        String cepLimpo = dto.getCepCliente().replaceAll("\\D", "");
+        if (cepLimpo.length() != 8) {
+            throw new RegraNegocioException("Validação Java: O CEP deve conter exatamente 8 dígitos.");
         }
 
         // 2. Valida forma de pagamento e cartão em Java
@@ -54,10 +62,13 @@ public class VendaService {
         if (dto.getFormaPagamento() != null && dto.getFormaPagamento().trim().equalsIgnoreCase("PIX")) {
             formaPag = FormaPagamento.PIX;
         } else {
-            ValidadorDominio.validarTextoObrigatorio(dto.getNumeroCartao(), "Número do Cartão");
+            ValidadorDominio.validarTextoObrigatorio(dto.getNumeroCartao(), "Número do Cartão", 25);
+            if (dto.getNumeroCartao().matches(".*[a-zA-Z].*")) {
+                throw new RegraNegocioException("Validação Java: O número do cartão não pode conter letras.");
+            }
             String cartaoLimpo = dto.getNumeroCartao().replaceAll("\\D", "");
-            if (cartaoLimpo.length() < 12) {
-                throw new RegraNegocioException("Validação Java: O número do cartão deve conter pelo menos 12 dígitos.");
+            if (cartaoLimpo.length() < 13 || cartaoLimpo.length() > 19) {
+                throw new RegraNegocioException("Validação Java: O número do cartão deve conter entre 13 e 19 dígitos.");
             }
         }
 
@@ -113,6 +124,7 @@ public class VendaService {
         // 5. Associação opcional do Vendedor (valida se está ativo no sistema)
         if (dto.getVendedorIdentificador() != null && !dto.getVendedorIdentificador().isBlank()) {
             String docVendedor = dto.getVendedorIdentificador().trim();
+            ValidadorDominio.validarTextoObrigatorio(docVendedor, "Identificador do Vendedor", 30);
             String docLimpo = docVendedor.replaceAll("\\D", "");
 
             Vendedor vendedor = vendedorRepository.findByCpfOuMatricula(docVendedor)

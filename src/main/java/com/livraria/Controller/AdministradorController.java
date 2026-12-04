@@ -5,6 +5,7 @@ import com.livraria.Model.Administrador;
 import com.livraria.Model.Cliente;
 import com.livraria.Repository.AdministradorRepository;
 import com.livraria.Repository.ClienteRepository;
+import com.livraria.Util.ValidadorDominio;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -75,18 +76,21 @@ public class AdministradorController {
 
     @PostMapping("/cadastrar")
     public ResponseEntity<?> cadastrar(@RequestBody Administrador administrador) {
-        if (administrador.getCpf() == null || administrador.getCpf().isBlank()) {
-            return ResponseEntity.badRequest().body("O CPF é obrigatório para cadastrar um administrador.");
-        }
+        String cpfLimpo = ValidadorDominio.validarELimparCpf(administrador.getCpf());
+        ValidadorDominio.validarNomeProprio(administrador.getNome(), "Nome Completo");
+        ValidadorDominio.validarEmail(administrador.getEmail());
+        ValidadorDominio.validarTextoObrigatorio(administrador.getSenha(), "Senha", 60);
 
-        administrador.setCpf(administrador.getCpf().replaceAll("\\D", ""));
+        administrador.setCpf(cpfLimpo);
+        administrador.setNome(administrador.getNome().trim());
+        administrador.setEmail(administrador.getEmail().trim());
 
-        if (administradorRepository.findByCpf(administrador.getCpf()).isPresent()) {
-            return ResponseEntity.badRequest().body("Já existe um administrador cadastrado com este CPF.");
+        if (administradorRepository.findByCpf(cpfLimpo).isPresent()) {
+            return ResponseEntity.badRequest().body("Validação Java: Já existe um administrador cadastrado com este CPF.");
         }
 
         if (administradorRepository.findByEmail(administrador.getEmail()).isPresent()) {
-            return ResponseEntity.badRequest().body("Já existe um administrador cadastrado com este e-mail.");
+            return ResponseEntity.badRequest().body("Validação Java: Já existe um administrador cadastrado com este e-mail.");
         }
 
         Administrador novoAdministrador = administradorRepository.save(administrador);

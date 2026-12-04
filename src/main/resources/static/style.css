@@ -1142,6 +1142,69 @@ body.cart-open .carrinho-drawer {
     margin: 0;
 }
 
+/* ========================================== */
+/* HISTÓRICO DE COMPRAS DO CLIENTE            */
+/* ========================================== */
+#lista-faturas-cliente {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem; /* Espaço entre cada compra */
+    margin-top: 1rem;
+}
+
+.card-fatura-historico {
+    background: #ffffff;
+    border: 0.1rem solid var(--cor-borda);
+    border-radius: 8px;
+    padding: 1.2rem 1.5rem;
+    box-shadow: var(--sombra-suave);
+}
+
+.fatura-topo-linha {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 0.1rem solid var(--cor-borda);
+    padding-bottom: 0.6rem;
+    margin-bottom: 0.8rem;
+}
+
+.fatura-id-texto {
+    font-weight: 700;
+    color: var(--cor-primaria);
+    font-size: 0.95rem;
+}
+
+.fatura-data-texto {
+    font-size: 0.8rem;
+    color: #666;
+}
+
+.fatura-corpo-linha {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
+}
+
+.fatura-itens-titulo {
+    display: block;
+    margin-bottom: 0.3rem;
+    color: var(--cor-primaria);
+}
+
+.fatura-itens-bloco {
+    margin-bottom: 0.5rem;
+    line-height: 1.5;
+}
+
+.fatura-total-valor {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--cor-destaque);
+    white-space: nowrap;
+}
+
 @media (max-width: 600px) {
     .checkout-grid-rua-numero,
     .checkout-grid-bairro-cidade-uf {

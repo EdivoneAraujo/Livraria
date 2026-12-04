@@ -20,6 +20,7 @@ import lombok.experimental.SuperBuilder;
 @SuperBuilder
 public class Cliente extends Pessoa {
 
+    @Column(name = "sexo", length = 20)
     private String sexo;
 
     @Column(nullable = false, length = 150)
@@ -37,7 +38,7 @@ public class Cliente extends Pessoa {
     @Column(nullable = false, length = 2)
     private String uf;
 
-    @Column(nullable = false, length = 9)
+    @Column(nullable = false, length = 10)
     private String cep;
 
     // Auto-relacionamento INDICA (1 cliente indicador -> N clientes indicados)

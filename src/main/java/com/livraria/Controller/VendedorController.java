@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -45,7 +46,7 @@ public class VendedorController {
 
     @GetMapping("/buscar/{identificador}")
     public ResponseEntity<Vendedor> buscarPorCpfOuMatricula(@PathVariable String identificador) {
-        ValidadorDominio.validarTextoObrigatorio(identificador, "CPF ou Matrícula");
+        ValidadorDominio.validarTextoObrigatorio(identificador, "CPF ou Matrícula", 30);
         String doc = identificador.trim();
         String docLimpo = doc.replaceAll("\\D", "");
 
@@ -64,16 +65,24 @@ public class VendedorController {
     @Transactional
     public ResponseEntity<Vendedor> cadastrarVendedor(@RequestBody Vendedor novoVendedor) {
         String cpfLimpo = ValidadorDominio.validarELimparCpf(novoVendedor.getCpf());
-        ValidadorDominio.validarTextoObrigatorio(novoVendedor.getNome(), "Nome Completo");
-        ValidadorDominio.validarTextoObrigatorio(novoVendedor.getMatricula(), "Matrícula");
+        ValidadorDominio.validarNomeProprio(novoVendedor.getNome(), "Nome Completo");
+        ValidadorDominio.validarTextoObrigatorio(novoVendedor.getMatricula(), "Matrícula", 30);
         ValidadorDominio.validarEmail(novoVendedor.getEmail());
         ValidadorDominio.validarValorPositivo(novoVendedor.getSalario(), "Salário");
+        ValidadorDominio.validarData(novoVendedor.getDataEntrada(), "Data de Entrada");
 
-        if (novoVendedor.getDataEntrada() == null) {
-            throw new RegraNegocioException("Validação Java: A data de entrada é obrigatória.");
-        }
         if (novoVendedor.getDataEntrada().isAfter(LocalDate.now())) {
             throw new RegraNegocioException("Validação Java: A data de entrada não pode ser futura.");
+        }
+
+        if (novoVendedor.getTelefones() != null && !novoVendedor.getTelefones().isEmpty()) {
+            List<String> telefonesValidados = new ArrayList<>();
+            for (String tel : novoVendedor.getTelefones()) {
+                if (tel != null && !tel.trim().isEmpty()) {
+                    telefonesValidados.add(ValidadorDominio.validarELimparTelefone(tel));
+                }
+            }
+            novoVendedor.setTelefones(telefonesValidados);
         }
 
         novoVendedor.setCpf(cpfLimpo);
@@ -91,6 +100,8 @@ public class VendedorController {
 
         if (novoVendedor.getSenha() == null || novoVendedor.getSenha().isBlank()) {
             novoVendedor.setSenha("123456");
+        } else {
+            ValidadorDominio.validarTextoObrigatorio(novoVendedor.getSenha(), "Senha", 60);
         }
 
         if (novoVendedor.getSupervisor() != null && novoVendedor.getSupervisor().getIdPessoa() != null) {
@@ -108,7 +119,7 @@ public class VendedorController {
                 .orElseThrow(() -> new RegraNegocioException("Validação Java: Vendedor não encontrado (ID: " + id + ")."));
 
         if (dados.getNome() != null) {
-            ValidadorDominio.validarTextoObrigatorio(dados.getNome(), "Nome Completo");
+            ValidadorDominio.validarNomeProprio(dados.getNome(), "Nome Completo");
             existente.setNome(dados.getNome().trim());
         }
         if (dados.getEmail() != null) {
@@ -116,7 +127,7 @@ public class VendedorController {
             existente.setEmail(dados.getEmail().trim());
         }
         if (dados.getMatricula() != null) {
-            ValidadorDominio.validarTextoObrigatorio(dados.getMatricula(), "Matrícula");
+            ValidadorDominio.validarTextoObrigatorio(dados.getMatricula(), "Matrícula", 30);
             existente.setMatricula(dados.getMatricula().trim());
         }
         if (dados.getSalario() != null) {
@@ -124,6 +135,10 @@ public class VendedorController {
             existente.setSalario(dados.getSalario());
         }
         if (dados.getDataEntrada() != null) {
+            ValidadorDominio.validarData(dados.getDataEntrada(), "Data de Entrada");
+            if (dados.getDataEntrada().isAfter(LocalDate.now())) {
+                throw new RegraNegocioException("Validação Java: A data de entrada não pode ser futura.");
+            }
             existente.setDataEntrada(dados.getDataEntrada());
         }
         if (dados.getAtivo() != null) {

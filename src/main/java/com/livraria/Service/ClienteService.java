@@ -36,22 +36,46 @@ public class ClienteService {
         return clienteRepository.findByCpf(cpfLimpo);
     }
 
+    private List<String> validarTelefones(List<String> telefones) {
+        List<String> limpos = new ArrayList<>();
+        if (telefones != null) {
+            for (String tel : telefones) {
+                if (tel != null && !tel.trim().isEmpty()) {
+                    limpos.add(ValidadorDominio.validarELimparTelefone(tel));
+                }
+            }
+        }
+        return limpos;
+    }
+
+    private String validarCep(String cep) {
+        ValidadorDominio.validarTextoObrigatorio(cep, "CEP", 10);
+        if (cep.matches(".*[a-zA-Z].*")) {
+            throw new RegraNegocioException("Validação Java: O CEP não pode conter letras.");
+        }
+        String cepLimpo = cep.replaceAll("\\D", "");
+        if (cepLimpo.length() != 8) {
+            throw new RegraNegocioException("Validação Java: O CEP deve conter exatamente 8 dígitos.");
+        }
+        return cep.trim();
+    }
+
     @Transactional
     public Cliente atualizar(Long id, CadastroClienteDTO dto) {
         Cliente existente = clienteRepository.findById(id)
                 .orElseThrow(() -> new RegraNegocioException("Validação Java: Cliente não encontrado (ID: " + id + ")."));
 
-        ValidadorDominio.validarTextoObrigatorio(dto.getNome(), "Nome Completo");
+        ValidadorDominio.validarNomeProprio(dto.getNome(), "Nome Completo");
         ValidadorDominio.validarEmail(dto.getEmail());
-        ValidadorDominio.validarTextoObrigatorio(dto.getRua(), "Rua");
-        ValidadorDominio.validarTextoObrigatorio(dto.getNumero(), "Número");
-        ValidadorDominio.validarTextoObrigatorio(dto.getBairro(), "Bairro");
-        ValidadorDominio.validarTextoObrigatorio(dto.getCidade(), "Cidade");
-        ValidadorDominio.validarTextoObrigatorio(dto.getUf(), "UF");
-        ValidadorDominio.validarTextoObrigatorio(dto.getCep(), "CEP");
+        ValidadorDominio.validarTextoObrigatorio(dto.getRua(), "Rua", 120);
+        ValidadorDominio.validarNumeroEndereco(dto.getNumero());
+        ValidadorDominio.validarTextoObrigatorio(dto.getBairro(), "Bairro", 100);
+        ValidadorDominio.validarTextoObrigatorio(dto.getCidade(), "Cidade", 100);
+        ValidadorDominio.validarTextoObrigatorio(dto.getUf(), "UF", 2);
+        String cepValidado = validarCep(dto.getCep());
 
         String ufLimpa = dto.getUf().trim().toUpperCase();
-        if (ufLimpa.length() != 2) {
+        if (!ufLimpa.matches("^[A-Z]{2}$")) {
             throw new RegraNegocioException("Validação Java: A UF deve conter exatamente 2 letras (ex.: PE).");
         }
 
@@ -63,17 +87,18 @@ public class ClienteService {
         existente.setNome(dto.getNome().trim());
         existente.setEmail(dto.getEmail().trim());
         if (dto.getSexo() != null && !dto.getSexo().isBlank()) {
+            ValidadorDominio.validarTextoObrigatorio(dto.getSexo(), "Sexo", 20);
             existente.setSexo(dto.getSexo().trim());
         }
         if (dto.getTelefones() != null && !dto.getTelefones().isEmpty()) {
-            existente.setTelefones(dto.getTelefones());
+            existente.setTelefones(validarTelefones(dto.getTelefones()));
         }
         existente.setRua(dto.getRua().trim());
         existente.setNumero(dto.getNumero().trim());
         existente.setBairro(dto.getBairro().trim());
         existente.setCidade(dto.getCidade().trim());
         existente.setUf(ufLimpa);
-        existente.setCep(dto.getCep().trim());
+        existente.setCep(cepValidado);
 
         return clienteRepository.save(existente);
     }
@@ -102,22 +127,22 @@ public class ClienteService {
     @Transactional
     public Cliente cadastrarComIndicacao(CadastroClienteDTO dto) {
         String cpfLimpo = ValidadorDominio.validarELimparCpf(dto.getCpf());
-        ValidadorDominio.validarTextoObrigatorio(dto.getNome(), "Nome Completo");
+        ValidadorDominio.validarNomeProprio(dto.getNome(), "Nome Completo");
         ValidadorDominio.validarEmail(dto.getEmail());
-        ValidadorDominio.validarTextoObrigatorio(dto.getSenha(), "Palavra-passe");
-        ValidadorDominio.validarTextoObrigatorio(dto.getRua(), "Rua");
-        ValidadorDominio.validarTextoObrigatorio(dto.getNumero(), "Número");
-        ValidadorDominio.validarTextoObrigatorio(dto.getBairro(), "Bairro");
-        ValidadorDominio.validarTextoObrigatorio(dto.getCidade(), "Cidade");
-        ValidadorDominio.validarTextoObrigatorio(dto.getUf(), "UF");
-        ValidadorDominio.validarTextoObrigatorio(dto.getCep(), "CEP");
+        ValidadorDominio.validarTextoObrigatorio(dto.getSenha(), "Palavra-passe", 60);
+        ValidadorDominio.validarTextoObrigatorio(dto.getRua(), "Rua", 120);
+        ValidadorDominio.validarNumeroEndereco(dto.getNumero());
+        ValidadorDominio.validarTextoObrigatorio(dto.getBairro(), "Bairro", 100);
+        ValidadorDominio.validarTextoObrigatorio(dto.getCidade(), "Cidade", 100);
+        ValidadorDominio.validarTextoObrigatorio(dto.getUf(), "UF", 2);
+        String cepValidado = validarCep(dto.getCep());
 
         if (dto.getSenha().trim().length() < 4) {
             throw new RegraNegocioException("Validação Java: A palavra-passe deve ter pelo menos 4 caracteres.");
         }
 
         String ufLimpa = dto.getUf().trim().toUpperCase();
-        if (ufLimpa.length() != 2) {
+        if (!ufLimpa.matches("^[A-Z]{2}$")) {
             throw new RegraNegocioException("Validação Java: A UF deve conter exatamente 2 letras (ex.: PE).");
         }
 
@@ -128,20 +153,22 @@ public class ClienteService {
             throw new RegraNegocioException("Validação Java: Já existe um cliente cadastrado com este e-mail.");
         }
 
+        List<String> telefonesValidados = validarTelefones(dto.getTelefones());
+
         Cliente novo = new Cliente();
         novo.setCpf(cpfLimpo);
         novo.setNome(dto.getNome().trim());
         novo.setEmail(dto.getEmail().trim());
         novo.setSenha(dto.getSenha().trim());
         novo.setSexo((dto.getSexo() != null && !dto.getSexo().isBlank()) ? dto.getSexo().trim() : "Outro");
-        novo.setTelefones(dto.getTelefones() != null ? dto.getTelefones() : new ArrayList<>());
+        novo.setTelefones(telefonesValidados);
 
         novo.setRua(dto.getRua().trim());
         novo.setNumero(dto.getNumero().trim());
         novo.setBairro(dto.getBairro().trim());
         novo.setCidade(dto.getCidade().trim());
         novo.setUf(ufLimpa);
-        novo.setCep(dto.getCep().trim());
+        novo.setCep(cepValidado);
 
         if (dto.getCpfIndicador() != null && !dto.getCpfIndicador().isBlank()) {
             String cpfInd = ValidadorDominio.validarELimparCpf(dto.getCpfIndicador());

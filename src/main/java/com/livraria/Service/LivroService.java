@@ -50,6 +50,9 @@ public class LivroService {
 
         if (livro.getImagem() == null || livro.getImagem().isBlank()) {
             livro.setImagem("img/capa.png");
+        } else {
+            ValidadorDominio.validarTextoObrigatorio(livro.getImagem(), "Caminho da Imagem", 255);
+            livro.setImagem(livro.getImagem().trim());
         }
 
         livro.setAutores(resolverAutores(livro.getAutores()));
@@ -74,6 +77,7 @@ public class LivroService {
         }
 
         if (dadosAtualizados.getImagem() != null && !dadosAtualizados.getImagem().isBlank()) {
+            ValidadorDominio.validarTextoObrigatorio(dadosAtualizados.getImagem(), "Caminho da Imagem", 255);
             existente.setImagem(dadosAtualizados.getImagem().trim());
         }
 
@@ -113,8 +117,8 @@ public class LivroService {
         if (livro == null) {
             throw new RegraNegocioException("Validação Java: Os dados do livro não foram enviados.");
         }
-        ValidadorDominio.validarTextoObrigatorio(livro.getTitulo(), "Título do Livro");
-        ValidadorDominio.validarTextoObrigatorio(livro.getTematica(), "Temática");
+        ValidadorDominio.validarTextoObrigatorio(livro.getTitulo(), "Título do Livro", 150);
+        ValidadorDominio.validarTextoObrigatorio(livro.getTematica(), "Temática", 100);
         ValidadorDominio.validarValorPositivo(livro.getPreco(), "Preço");
         ValidadorDominio.validarNaoNegativo(livro.getQuantidadeEstoque(), "Quantidade em Estoque");
 
@@ -131,6 +135,7 @@ public class LivroService {
                         .orElseThrow(() -> new RegraNegocioException("Validação Java: Autor não encontrado (ID: " + autorRecebido.getIdAutor() + ")."));
                 autoresResolvidos.add(autorExistente);
             } else if (autorRecebido.getNome() != null && !autorRecebido.getNome().isBlank()) {
+                ValidadorDominio.validarNomeProprio(autorRecebido.getNome(), "Nome do Autor");
                 String nomeAutor = autorRecebido.getNome().trim();
                 Autor autor = autorRepository.findByNomeIgnoreCase(nomeAutor)
                         .orElseGet(() -> autorRepository.save(new Autor(nomeAutor)));

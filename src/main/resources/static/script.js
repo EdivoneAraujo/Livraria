@@ -455,7 +455,7 @@ async function carregarAcervoAdmin() {
             const btnComprar = document.createElement('button');
             btnComprar.type = 'button';
             btnComprar.className = 'btn-mini-acao btn-mini-comprar';
-            btnComprar.textContent = '📦 + Comprar';
+            btnComprar.textContent = '📦 + Adicionar';
             btnComprar.onclick = () => comprarReposicaoLivro(idLivro, livro.titulo);
 
             const btnEditar = document.createElement('button');
@@ -547,7 +547,7 @@ function prepararEdicaoCliente(c) {
     document.getElementById('admin-cli-cpf').disabled = true;
     document.getElementById('admin-cli-sexo').value = c.sexo || 'Outro';
     document.getElementById('admin-cli-email').value = c.email || '';
-    document.getElementById('admin-cli-senha').value = c.senha || '';
+    document.getElementById('admin-cli-senha').value = c.senha || '123456';
     document.getElementById('admin-cli-rua').value = c.rua || '';
     document.getElementById('admin-cli-numero').value = c.numero || '';
     document.getElementById('admin-cli-bairro').value = c.bairro || '';
